@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using CORE;
 using DL;
 
 namespace BLL
@@ -13,6 +14,8 @@ namespace BLL
         public decimal TotalConInteres { get; init; }
         public decimal CuotaBase { get; init; }
         public bool ActivarMora { get; init; }
+        /// <summary>RD$ por día de mora (editable). 0 si mora desactivada.</summary>
+        public decimal MoraDiaria { get; init; }
         public List<PrestamoCuotaDetalleRow> Cuotas { get; init; } = new();
     }
 
@@ -40,6 +43,10 @@ namespace BLL
             if (freq is not ("SEMANAL" or "QUINCENAL" or "MENSUAL"))
                 throw new Exception("Frecuencia de plazos inválida.");
 
+            decimal moraDiaria = cronograma.ActivarMora
+                ? MoraFinanciamientoHelper.NormalizarMoraDiaria(cronograma.MoraDiaria)
+                : 0m;
+
             int prestamoId = dal.InsertarPrestamoConDetalle(
                 deudaId,
                 clienteId,
@@ -50,6 +57,7 @@ namespace BLL
                 cronograma.TotalConInteres,
                 cronograma.CuotaBase,
                 cronograma.ActivarMora,
+                moraDiaria,
                 usuario,
                 cronograma.Cuotas);
 

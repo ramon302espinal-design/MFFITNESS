@@ -166,8 +166,9 @@ namespace UI
                 if (nombre.Length == 0)
                     continue;
 
-                // El pseudo-plan de ventas a crédito no es un plan de membresía.
-                if (nombre.Equals(NombreProductoCredito, StringComparison.OrdinalIgnoreCase))
+                // Pseudo-planes de operación (no son planes de membresía).
+                if (nombre.Equals(NombreProductoCredito, StringComparison.OrdinalIgnoreCase)
+                    || nombre.Equals("PERSONALIZAR VENTA", StringComparison.OrdinalIgnoreCase))
                     continue;
 
                 decimal precio = row.Table.Columns.Contains("Precio") && row["Precio"] != DBNull.Value

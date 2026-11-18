@@ -44,6 +44,8 @@ BEGIN
             CONSTRAINT DF_PrestamosCuotas_CuotaBase DEFAULT (0),
         ActivarMora         BIT NOT NULL
             CONSTRAINT DF_PrestamosCuotas_ActivarMora DEFAULT (0),
+        MoraDiaria          DECIMAL(18,2) NOT NULL
+            CONSTRAINT DF_PrestamosCuotas_MoraDiaria DEFAULT (50),
         FechaCreacion       DATETIME2(0) NOT NULL
             CONSTRAINT DF_PrestamosCuotas_FechaCreacion DEFAULT (SYSDATETIME()),
         Usuario             NVARCHAR(100) NULL,
@@ -64,9 +66,27 @@ BEGIN
                AND InteresTotal >= 0
                AND TotalConInteres >= 0
                AND CuotaBase >= 0),
+        CONSTRAINT CK_PrestamosCuotas_MoraDiaria
+            CHECK (MoraDiaria >= 0),
         CONSTRAINT CK_PrestamosCuotas_Estado
             CHECK (Estado IN (N'ACTIVO', N'CANCELADO', N'LIQUIDADO'))
     );
+END
+
+IF COL_LENGTH(N'dbo.PrestamosCuotas', N'MoraDiaria') IS NULL
+BEGIN
+    ALTER TABLE dbo.PrestamosCuotas
+    ADD MoraDiaria DECIMAL(18,2) NOT NULL
+        CONSTRAINT DF_PrestamosCuotas_MoraDiaria DEFAULT (50);
+END
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.check_constraints
+    WHERE name = N'CK_PrestamosCuotas_MoraDiaria'
+      AND parent_object_id = OBJECT_ID(N'dbo.PrestamosCuotas'))
+BEGIN
+    ALTER TABLE dbo.PrestamosCuotas
+    ADD CONSTRAINT CK_PrestamosCuotas_MoraDiaria CHECK (MoraDiaria >= 0);
 END
 
 IF NOT EXISTS (
@@ -133,6 +153,7 @@ END
             decimal totalConInteres,
             decimal cuotaBase,
             bool activarMora,
+            decimal moraDiaria,
             string? usuario,
             IReadOnlyList<PrestamoCuotaDetalleRow> cuotas)
         {
@@ -144,6 +165,13 @@ END
                 throw new InvalidOperationException("El cronograma de cuotas está vacío.");
             if (cuotas.Count != numeroPlazos)
                 throw new InvalidOperationException("El número de plazos no coincide con el detalle.");
+
+            if (!activarMora)
+                moraDiaria = 0m;
+            else if (moraDiaria <= 0m)
+                moraDiaria = 50m;
+            else
+                moraDiaria = decimal.Round(moraDiaria, 2, MidpointRounding.AwayFromZero);
 
             EnsureSchema();
 
@@ -235,7 +263,9 @@ VALUES
                         $"Cronograma {frecuencia}: {numeroPlazos} plazo(s), interés fijo {interesPorcentaje:N2}%, " +
                         $"interés ${interesTotal:N2}, cronograma ${totalConInteres:N2}, " +
                         $"precio total ${nuevoMontoTotal:N2}" +
-                        (activarMora ? ", mora activa ($50/día desde día 3)" : string.Empty));
+                        (activarMora
+                            ? $", mora activa (${moraDiaria:N2}/día desde día 3)"
+                            : string.Empty));
                     cmdHist.Parameters.AddWithValue("@Usuario", (object?)usuario ?? DBNull.Value);
                     cmdHist.ExecuteNonQuery();
                 }
@@ -244,11 +274,11 @@ VALUES
                 using (var cmd = new SqlCommand(@"
 INSERT INTO dbo.PrestamosCuotas
 (DeudaId, ClienteId, Frecuencia, InteresPorcentaje, NumeroPlazos,
- InteresTotal, TotalConInteres, CuotaBase, ActivarMora, Usuario, Estado)
+ InteresTotal, TotalConInteres, CuotaBase, ActivarMora, MoraDiaria, Usuario, Estado)
 OUTPUT INSERTED.Id
 VALUES
 (@DeudaId, @ClienteId, @Frecuencia, @InteresPorcentaje, @NumeroPlazos,
- @InteresTotal, @TotalConInteres, @CuotaBase, @ActivarMora, @Usuario, N'ACTIVO');", conn, tx))
+ @InteresTotal, @TotalConInteres, @CuotaBase, @ActivarMora, @MoraDiaria, @Usuario, N'ACTIVO');", conn, tx))
                 {
                     cmd.Parameters.AddWithValue("@DeudaId", deudaId);
                     cmd.Parameters.AddWithValue("@ClienteId", clienteId);
@@ -259,6 +289,7 @@ VALUES
                     cmd.Parameters.AddWithValue("@TotalConInteres", totalConInteres);
                     cmd.Parameters.AddWithValue("@CuotaBase", cuotaBase);
                     cmd.Parameters.AddWithValue("@ActivarMora", activarMora);
+                    cmd.Parameters.AddWithValue("@MoraDiaria", moraDiaria);
                     cmd.Parameters.AddWithValue("@Usuario", (object?)usuario ?? DBNull.Value);
                     prestamoId = Convert.ToInt32(cmd.ExecuteScalar());
                 }

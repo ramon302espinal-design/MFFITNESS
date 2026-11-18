@@ -80,7 +80,8 @@ namespace BLL.Commands
             string metodo,
             string conceptoPago,
             DateTime? fechaVencimientoDeuda = null,
-            string? usuario = null)
+            string? usuario = null,
+            bool omitirNotificacionWhatsApp = false)
         {
             try
             {
@@ -92,7 +93,8 @@ namespace BLL.Commands
                     metodo,
                     conceptoPago,
                     ResolveUsuario(usuario),
-                    fechaVencimientoDeuda);
+                    fechaVencimientoDeuda,
+                    omitirNotificacionWhatsApp);
                 return CommandResult.Ok("Membresía financiada registrada.", operacion);
             }
             catch (Exception ex)

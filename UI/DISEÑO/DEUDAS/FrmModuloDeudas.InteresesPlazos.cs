@@ -3,25 +3,21 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Windows.Forms;
 using BLL;
+using CORE;
 using DL;
 
 namespace UI
 {
     /// <summary>
     /// pnlIntereses: interés fijo + plazos (semanal / quincenal / mensual) en tiempo real.
-    /// Capital = saldo pendiente. Persistencia vía producto a crédito (Guardar).
+    /// Capital = saldo pendiente. Aplica a cualquier operación de cmbTipoPlan (Guardar).
+    /// Mora: ACTIVAR + RD$/día editable; reglas en MoraFinanciamientoHelper.
     /// </summary>
     public partial class FrmModuloDeudas
     {
         private bool _interesesPlazosCableados;
         private bool _suppressInteresesUi;
         private PrestamoCronogramaDto? _ultimoCronogramaUi;
-
-        /// <summary>Días de gracia tras el vencimiento antes de generar mora.</summary>
-        private const int MoraDiasGracia = 3;
-
-        /// <summary>Mora diaria (RD$) a partir del 3.er día de vencido.</summary>
-        private const decimal MoraPesosDiarios = 50m;
 
         private enum FrecuenciaPlazo
         {
@@ -67,6 +63,16 @@ namespace UI
             chkMora.CheckedChanged -= chkMora_CheckedChangedLive;
             chkMora.CheckedChanged += chkMora_CheckedChangedLive;
 
+            if (txtMoraDiaria != null)
+            {
+                txtMoraDiaria.TextChanged -= txtMoraDiaria_TextChangedLive;
+                txtMoraDiaria.TextChanged += txtMoraDiaria_TextChangedLive;
+                txtMoraDiaria.KeyPress -= txtMoraDiaria_KeyPress;
+                txtMoraDiaria.KeyPress += txtMoraDiaria_KeyPress;
+                if (string.IsNullOrWhiteSpace(txtMoraDiaria.Text))
+                    txtMoraDiaria.Text = MoraFinanciamientoHelper.MoraDiariaDefault.ToString("0", CultureInfo.InvariantCulture);
+            }
+
             dtInicioDepago.ValueChanged -= dtInicioDepago_ValueChangedLive;
             dtInicioDepago.ValueChanged += dtInicioDepago_ValueChangedLive;
 
@@ -77,6 +83,7 @@ namespace UI
                     rdSemanal.Checked = true;
                 ActualizarEtiquetaPlazos();
                 InicializarDtInicioDePago(forzarDefault: true);
+                SincronizarUiMoraDiaria();
                 LimpiarResumenYPlazos();
             }
             finally
@@ -91,11 +98,70 @@ namespace UI
         private void numPlazos_ValueChangedLive(object? sender, EventArgs e) =>
             RecalcularInteresesYPlazos();
 
-        private void chkMora_CheckedChangedLive(object? sender, EventArgs e) =>
+        private void chkMora_CheckedChangedLive(object? sender, EventArgs e)
+        {
+            SincronizarUiMoraDiaria();
+            RecalcularInteresesYPlazos();
+        }
+
+        private void txtMoraDiaria_TextChangedLive(object? sender, EventArgs e) =>
             RecalcularInteresesYPlazos();
 
         private void dtInicioDepago_ValueChangedLive(object? sender, EventArgs e) =>
             RecalcularInteresesYPlazos();
+
+        private void SincronizarUiMoraDiaria()
+        {
+            bool activa = chkMora.Checked;
+            if (lblMoraDiaria != null)
+                lblMoraDiaria.Enabled = activa;
+            if (txtMoraDiaria != null)
+            {
+                txtMoraDiaria.Enabled = activa;
+                if (activa && string.IsNullOrWhiteSpace(txtMoraDiaria.Text))
+                    txtMoraDiaria.Text = MoraFinanciamientoHelper.MoraDiariaDefault
+                        .ToString("0", CultureInfo.InvariantCulture);
+            }
+        }
+
+        private decimal LeerMoraDiariaUi()
+        {
+            if (!chkMora.Checked)
+                return 0m;
+
+            string texto = (txtMoraDiaria?.Text ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(texto))
+                return MoraFinanciamientoHelper.MoraDiariaDefault;
+
+            if (!decimal.TryParse(texto, NumberStyles.Number, CultureInfo.CurrentCulture, out decimal valor)
+                && !decimal.TryParse(texto, NumberStyles.Number, CultureInfo.InvariantCulture, out valor))
+                return MoraFinanciamientoHelper.MoraDiariaDefault;
+
+            if (valor < 0m)
+                valor = 0m;
+
+            return MoraFinanciamientoHelper.NormalizarMoraDiaria(valor);
+        }
+
+        private void txtMoraDiaria_KeyPress(object? sender, KeyPressEventArgs e)
+        {
+            if (char.IsControl(e.KeyChar))
+                return;
+
+            char sep = Convert.ToChar(CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator);
+            if (char.IsDigit(e.KeyChar))
+                return;
+
+            if (e.KeyChar == sep || e.KeyChar == '.' || e.KeyChar == ',')
+            {
+                string t = txtMoraDiaria?.Text ?? string.Empty;
+                if (t.Contains(sep) || t.Contains('.') || t.Contains(','))
+                    e.Handled = true;
+                return;
+            }
+
+            e.Handled = true;
+        }
 
         /// <summary>
         /// Primera cuota = esta fecha. No permite fechas anteriores a hoy.
@@ -185,22 +251,22 @@ namespace UI
         }
 
         /// <summary>
-        /// Solo producto a crédito con saldo pendiente usa plazos/interés por ahora.
+        /// Cualquier operación de cmbTipoPlan con saldo pendiente usa plazos/interés.
         /// </summary>
         private void AplicarDisponibilidadInteresesProductoCredito()
         {
             if (!_interesesPlazosCableados)
                 return;
 
-            bool producto = EsProductoCreditoSeleccionado();
+            bool operacion = TryObtenerPlanSeleccionado(out _, out _);
             decimal capital = ObtenerCapitalAFinanciar();
-            bool habilitar = producto && capital > 0m;
+            bool habilitar = operacion && capital > 0m;
 
             pnlIntereses.Enabled = habilitar;
             if (!habilitar)
             {
                 _ultimoCronogramaUi = null;
-                if (!producto)
+                if (!operacion)
                     ResetearInteresesPlazosUi();
                 else
                     LimpiarResumenYPlazos();
@@ -220,9 +286,9 @@ namespace UI
             cronograma = null!;
             error = string.Empty;
 
-            if (!EsProductoCreditoSeleccionado())
+            if (!TryObtenerPlanSeleccionado(out _, out _))
             {
-                error = "El cronograma de plazos solo aplica a Producto a crédito.";
+                error = "Seleccione una operación en OPERACIÓN para configurar plazos.";
                 return false;
             }
 
@@ -392,6 +458,7 @@ namespace UI
             DateTime inicio = ObtenerInicioDePagoUi();
             DateTime hoy = DateTime.Today;
             bool moraActiva = chkMora.Checked;
+            decimal moraDiaria = LeerMoraDiariaUi();
             var cuotas = new List<PrestamoCuotaDetalleRow>(plazos);
 
             dgvPlazos.SuspendLayout();
@@ -421,7 +488,8 @@ namespace UI
                     }
 
                     DateTime vencimiento = CalcularFechaVencimientoCuota(inicio, frecuencia, i);
-                    decimal mora = CalcularMoraPotencial(vencimiento, moraActiva, hoy);
+                    decimal mora = MoraFinanciamientoHelper.CalcularPotencial(
+                        vencimiento, moraActiva, moraDiaria, hoy);
                     moraTotalPotencial += mora;
                     decimal totalFila = decimal.Round(cap + inte + mora, 2, MidpointRounding.AwayFromZero);
 
@@ -453,11 +521,12 @@ namespace UI
                     TotalConInteres = totalConInteres,
                     CuotaBase = cuotaBase,
                     ActivarMora = moraActiva,
+                    MoraDiaria = moraActiva ? moraDiaria : 0m,
                     Cuotas = cuotas
                 };
 
                 string lineaMora = moraActiva
-                    ? $"MORA: activa · ${MoraPesosDiarios:N0}/día desde el día {MoraDiasGracia} de vencido\r\n" +
+                    ? $"MORA: activa · ${moraDiaria:N2}/día desde el día {MoraFinanciamientoHelper.DiasGracia} de vencido\r\n" +
                       $"MORA ACUMULADA HOY: ${moraTotalPotencial:N2}\r\n\r\n"
                     : "MORA: desactivada\r\n\r\n";
 
@@ -481,24 +550,6 @@ namespace UI
                 dgvPlazos.Refresh();
                 txtResumenFinanciamiento.Refresh();
             }
-        }
-
-        /// <summary>
-        /// Mora potencial: 0 en los primeros 2 días vencidos; desde el día 3 → RD$50 por cada día vencido
-        /// (día 3 = $50, día 4 = $100, …). Aplica a semanal, quincenal y mensual.
-        /// </summary>
-        private static decimal CalcularMoraPotencial(DateTime fechaVencimiento, bool activarMora, DateTime hoy)
-        {
-            if (!activarMora)
-                return 0m;
-
-            int diasVencido = (hoy.Date - fechaVencimiento.Date).Days;
-            if (diasVencido < MoraDiasGracia)
-                return 0m;
-
-            // Día 3 vencido → 1 día de mora; día 4 → 2 días…
-            int diasConMora = diasVencido - (MoraDiasGracia - 1);
-            return diasConMora * MoraPesosDiarios;
         }
 
         /// <summary>
@@ -540,6 +591,10 @@ namespace UI
                 txtInteres.Clear();
                 numPlazos.Value = 0;
                 chkMora.Checked = false;
+                if (txtMoraDiaria != null)
+                    txtMoraDiaria.Text = MoraFinanciamientoHelper.MoraDiariaDefault
+                        .ToString("0", CultureInfo.InvariantCulture);
+                SincronizarUiMoraDiaria();
                 rdSemanal.Checked = true;
                 ActualizarEtiquetaPlazos();
                 InicializarDtInicioDePago(forzarDefault: true);

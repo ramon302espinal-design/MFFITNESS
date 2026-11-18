@@ -52,7 +52,8 @@ namespace BLL
             DateTime vencimiento,
             string usuario,
             decimal pagoInicial = 0,
-            decimal totalFinanciado = 0)
+            decimal totalFinanciado = 0,
+            bool omitirNotificacion = false)
         {
             if (clienteId <= 0) throw new Exception("Cliente inválido");
             if (monto <= 0) throw new Exception("El monto de la deuda debe ser mayor a cero.");
@@ -79,7 +80,8 @@ namespace BLL
                 pagoInicial,
                 totalFinanciado);
 
-            NotificarDeudaCreadaPostCommit(clienteId, concepto, monto, vencimiento, deudaId, pagoInicial > 0);
+            if (!omitirNotificacion)
+                NotificarDeudaCreadaPostCommit(clienteId, concepto, monto, vencimiento, deudaId, pagoInicial > 0);
             return deudaId;
         }
 

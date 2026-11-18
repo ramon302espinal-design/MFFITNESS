@@ -34,9 +34,9 @@ namespace UI
         /// </summary>
         private void InitializeComponent()
         {
-            DataGridViewCellStyle dataGridViewCellStyle1 = new DataGridViewCellStyle();
-            DataGridViewCellStyle dataGridViewCellStyle2 = new DataGridViewCellStyle();
-            DataGridViewCellStyle dataGridViewCellStyle3 = new DataGridViewCellStyle();
+            DataGridViewCellStyle dataGridViewCellStyle7 = new DataGridViewCellStyle();
+            DataGridViewCellStyle dataGridViewCellStyle8 = new DataGridViewCellStyle();
+            DataGridViewCellStyle dataGridViewCellStyle9 = new DataGridViewCellStyle();
             layoutNavDeudas = new TableLayoutPanel();
             panelNav = new Panel();
             btnNavClientes = new Button();
@@ -56,6 +56,8 @@ namespace UI
             dtInicioDepago = new DateTimePicker();
             label3 = new Label();
             chkMora = new CheckBox();
+            lblMoraDiaria = new Label();
+            txtMoraDiaria = new TextBox();
             dgvPlazos = new DataGridView();
             Column1 = new DataGridViewTextBoxColumn();
             Column2 = new DataGridViewTextBoxColumn();
@@ -116,6 +118,10 @@ namespace UI
             label1 = new Label();
             cbClientes = new ComboBox();
             tabHistorial = new TabPage();
+            lblNombrePersonalizado = new Label();
+            txtNombrePersonalizado = new TextBox();
+            lblPrecioPersonalizado = new Label();
+            txtPrecioPersonalizado = new TextBox();
             layoutNavDeudas.SuspendLayout();
             panelNav.SuspendLayout();
             tabControl.SuspendLayout();
@@ -316,6 +322,8 @@ namespace UI
             pnlIntereses.Controls.Add(dtInicioDepago);
             pnlIntereses.Controls.Add(label3);
             pnlIntereses.Controls.Add(chkMora);
+            pnlIntereses.Controls.Add(lblMoraDiaria);
+            pnlIntereses.Controls.Add(txtMoraDiaria);
             pnlIntereses.Controls.Add(dgvPlazos);
             pnlIntereses.Controls.Add(label14);
             pnlIntereses.Controls.Add(txtResumenFinanciamiento);
@@ -357,44 +365,66 @@ namespace UI
             // 
             chkMora.AutoSize = true;
             chkMora.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            chkMora.Location = new Point(23, 476);
+            chkMora.Location = new Point(23, 480);
             chkMora.Name = "chkMora";
             chkMora.Size = new Size(145, 24);
             chkMora.TabIndex = 101;
             chkMora.Text = "ACTIVAR MORA";
             chkMora.UseVisualStyleBackColor = true;
             // 
+            // lblMoraDiaria
+            // 
+            lblMoraDiaria.AutoSize = true;
+            lblMoraDiaria.Enabled = false;
+            lblMoraDiaria.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            lblMoraDiaria.Location = new Point(185, 482);
+            lblMoraDiaria.Name = "lblMoraDiaria";
+            lblMoraDiaria.Size = new Size(72, 20);
+            lblMoraDiaria.TabIndex = 104;
+            lblMoraDiaria.Text = "RD$/DÍA";
+            // 
+            // txtMoraDiaria
+            // 
+            txtMoraDiaria.Enabled = false;
+            txtMoraDiaria.Font = new Font("Segoe UI", 9F);
+            txtMoraDiaria.Location = new Point(265, 478);
+            txtMoraDiaria.Name = "txtMoraDiaria";
+            txtMoraDiaria.Size = new Size(80, 27);
+            txtMoraDiaria.TabIndex = 105;
+            txtMoraDiaria.Text = "50";
+            txtMoraDiaria.TextAlign = HorizontalAlignment.Right;
+            // 
             // dgvPlazos
             // 
             dgvPlazos.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-            dataGridViewCellStyle1.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle1.BackColor = SystemColors.Control;
-            dataGridViewCellStyle1.Font = new Font("Segoe UI", 9F);
-            dataGridViewCellStyle1.ForeColor = SystemColors.WindowText;
-            dataGridViewCellStyle1.SelectionBackColor = SystemColors.Highlight;
-            dataGridViewCellStyle1.SelectionForeColor = SystemColors.HighlightText;
-            dataGridViewCellStyle1.WrapMode = DataGridViewTriState.True;
-            dgvPlazos.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle1;
+            dataGridViewCellStyle7.Alignment = DataGridViewContentAlignment.MiddleLeft;
+            dataGridViewCellStyle7.BackColor = SystemColors.Control;
+            dataGridViewCellStyle7.Font = new Font("Segoe UI", 9F);
+            dataGridViewCellStyle7.ForeColor = SystemColors.WindowText;
+            dataGridViewCellStyle7.SelectionBackColor = SystemColors.Highlight;
+            dataGridViewCellStyle7.SelectionForeColor = SystemColors.HighlightText;
+            dataGridViewCellStyle7.WrapMode = DataGridViewTriState.True;
+            dgvPlazos.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle7;
             dgvPlazos.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             dgvPlazos.Columns.AddRange(new DataGridViewColumn[] { Column1, Column2, Column3, Column4, Column5, Column6 });
-            dataGridViewCellStyle2.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle2.BackColor = SystemColors.Window;
-            dataGridViewCellStyle2.Font = new Font("Segoe UI", 9F);
-            dataGridViewCellStyle2.ForeColor = SystemColors.ControlText;
-            dataGridViewCellStyle2.SelectionBackColor = SystemColors.Highlight;
-            dataGridViewCellStyle2.SelectionForeColor = SystemColors.HighlightText;
-            dataGridViewCellStyle2.WrapMode = DataGridViewTriState.False;
-            dgvPlazos.DefaultCellStyle = dataGridViewCellStyle2;
+            dataGridViewCellStyle8.Alignment = DataGridViewContentAlignment.MiddleLeft;
+            dataGridViewCellStyle8.BackColor = SystemColors.Window;
+            dataGridViewCellStyle8.Font = new Font("Segoe UI", 9F);
+            dataGridViewCellStyle8.ForeColor = SystemColors.ControlText;
+            dataGridViewCellStyle8.SelectionBackColor = SystemColors.Highlight;
+            dataGridViewCellStyle8.SelectionForeColor = SystemColors.HighlightText;
+            dataGridViewCellStyle8.WrapMode = DataGridViewTriState.False;
+            dgvPlazos.DefaultCellStyle = dataGridViewCellStyle8;
             dgvPlazos.Location = new Point(23, 189);
             dgvPlazos.Name = "dgvPlazos";
-            dataGridViewCellStyle3.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle3.BackColor = SystemColors.Control;
-            dataGridViewCellStyle3.Font = new Font("Segoe UI", 9F);
-            dataGridViewCellStyle3.ForeColor = SystemColors.WindowText;
-            dataGridViewCellStyle3.SelectionBackColor = SystemColors.Highlight;
-            dataGridViewCellStyle3.SelectionForeColor = SystemColors.HighlightText;
-            dataGridViewCellStyle3.WrapMode = DataGridViewTriState.True;
-            dgvPlazos.RowHeadersDefaultCellStyle = dataGridViewCellStyle3;
+            dataGridViewCellStyle9.Alignment = DataGridViewContentAlignment.MiddleLeft;
+            dataGridViewCellStyle9.BackColor = SystemColors.Control;
+            dataGridViewCellStyle9.Font = new Font("Segoe UI", 9F);
+            dataGridViewCellStyle9.ForeColor = SystemColors.WindowText;
+            dataGridViewCellStyle9.SelectionBackColor = SystemColors.Highlight;
+            dataGridViewCellStyle9.SelectionForeColor = SystemColors.HighlightText;
+            dataGridViewCellStyle9.WrapMode = DataGridViewTriState.True;
+            dgvPlazos.RowHeadersDefaultCellStyle = dataGridViewCellStyle9;
             dgvPlazos.RowHeadersWidth = 51;
             dgvPlazos.Size = new Size(780, 265);
             dgvPlazos.TabIndex = 100;
@@ -541,7 +571,7 @@ namespace UI
             // btnCancelar
             // 
             btnCancelar.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            btnCancelar.Location = new Point(369, 476);
+            btnCancelar.Location = new Point(495, 474);
             btnCancelar.Name = "btnCancelar";
             btnCancelar.Size = new Size(110, 36);
             btnCancelar.TabIndex = 89;
@@ -551,7 +581,7 @@ namespace UI
             // btnGuardar
             // 
             btnGuardar.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            btnGuardar.Location = new Point(213, 476);
+            btnGuardar.Location = new Point(370, 474);
             btnGuardar.Name = "btnGuardar";
             btnGuardar.Size = new Size(110, 36);
             btnGuardar.TabIndex = 88;
@@ -561,6 +591,10 @@ namespace UI
             // pnlOperacion
             // 
             pnlOperacion.BackColor = SystemColors.ControlDark;
+            pnlOperacion.Controls.Add(txtPrecioPersonalizado);
+            pnlOperacion.Controls.Add(lblPrecioPersonalizado);
+            pnlOperacion.Controls.Add(txtNombrePersonalizado);
+            pnlOperacion.Controls.Add(lblNombrePersonalizado);
             pnlOperacion.Controls.Add(cmbbuscarproductos);
             pnlOperacion.Controls.Add(btnlimpiar);
             pnlOperacion.Controls.Add(btnagregar);
@@ -577,7 +611,7 @@ namespace UI
             pnlOperacion.Controls.Add(lstSugerenciasProductos);
             pnlOperacion.Location = new Point(460, 11);
             pnlOperacion.Name = "pnlOperacion";
-            pnlOperacion.Size = new Size(443, 539);
+            pnlOperacion.Size = new Size(443, 678);
             pnlOperacion.TabIndex = 76;
             // 
             // cmbbuscarproductos
@@ -594,7 +628,7 @@ namespace UI
             btnlimpiar.Enabled = false;
             btnlimpiar.FlatStyle = FlatStyle.System;
             btnlimpiar.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            btnlimpiar.Location = new Point(27, 182);
+            btnlimpiar.Location = new Point(18, 296);
             btnlimpiar.Name = "btnlimpiar";
             btnlimpiar.Size = new Size(86, 33);
             btnlimpiar.TabIndex = 88;
@@ -606,12 +640,52 @@ namespace UI
             btnagregar.Enabled = false;
             btnagregar.FlatStyle = FlatStyle.System;
             btnagregar.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            btnagregar.Location = new Point(27, 143);
+            btnagregar.Location = new Point(18, 257);
             btnagregar.Name = "btnagregar";
             btnagregar.Size = new Size(86, 33);
             btnagregar.TabIndex = 87;
             btnagregar.Text = "AGREGAR";
             btnagregar.UseVisualStyleBackColor = true;
+            // Layout dinámico en AplicarLayoutPnlOperacion (PERSONALIZAR / producto).
+            // 
+            // lblNombrePersonalizado
+            // 
+            lblNombrePersonalizado.AutoSize = true;
+            lblNombrePersonalizado.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            lblNombrePersonalizado.Location = new Point(7, 78);
+            lblNombrePersonalizado.Name = "lblNombrePersonalizado";
+            lblNombrePersonalizado.Size = new Size(74, 23);
+            lblNombrePersonalizado.TabIndex = 91;
+            lblNombrePersonalizado.Text = "Nombre";
+            lblNombrePersonalizado.Visible = false;
+            // 
+            // txtNombrePersonalizado
+            // 
+            txtNombrePersonalizado.Location = new Point(109, 75);
+            txtNombrePersonalizado.Name = "txtNombrePersonalizado";
+            txtNombrePersonalizado.Size = new Size(324, 27);
+            txtNombrePersonalizado.TabIndex = 92;
+            txtNombrePersonalizado.Visible = false;
+            // 
+            // lblPrecioPersonalizado
+            // 
+            lblPrecioPersonalizado.AutoSize = true;
+            lblPrecioPersonalizado.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            lblPrecioPersonalizado.Location = new Point(7, 114);
+            lblPrecioPersonalizado.Name = "lblPrecioPersonalizado";
+            lblPrecioPersonalizado.Size = new Size(58, 23);
+            lblPrecioPersonalizado.TabIndex = 93;
+            lblPrecioPersonalizado.Text = "Precio";
+            lblPrecioPersonalizado.Visible = false;
+            // 
+            // txtPrecioPersonalizado
+            // 
+            txtPrecioPersonalizado.Location = new Point(109, 111);
+            txtPrecioPersonalizado.Name = "txtPrecioPersonalizado";
+            txtPrecioPersonalizado.Size = new Size(125, 27);
+            txtPrecioPersonalizado.TabIndex = 94;
+            txtPrecioPersonalizado.TextAlign = HorizontalAlignment.Right;
+            txtPrecioPersonalizado.Visible = false;
             // 
             // pnlCrearDeuda
             // 
@@ -621,7 +695,7 @@ namespace UI
             pnlCrearDeuda.Controls.Add(txtPagodeinicio);
             pnlCrearDeuda.Controls.Add(lblSaldoPendienteTitulo);
             pnlCrearDeuda.Controls.Add(lblSaldorestante);
-            pnlCrearDeuda.Location = new Point(9, 325);
+            pnlCrearDeuda.Location = new Point(22, 476);
             pnlCrearDeuda.Name = "pnlCrearDeuda";
             pnlCrearDeuda.Size = new Size(400, 180);
             pnlCrearDeuda.TabIndex = 86;
@@ -671,16 +745,16 @@ namespace UI
             // 
             lblMontoRd.AutoSize = true;
             lblMontoRd.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
-            lblMontoRd.Location = new Point(9, 290);
+            lblMontoRd.Location = new Point(12, 437);
             lblMontoRd.Name = "lblMontoRd";
-            lblMontoRd.Size = new Size(52, 28);
+            lblMontoRd.Size = new Size(118, 28);
             lblMontoRd.TabIndex = 84;
-            lblMontoRd.Text = "RD$";
+            lblMontoRd.Text = "TOTAL RD$";
             // 
             // txtMonto
             // 
             txtMonto.Font = new Font("Segoe UI", 11F);
-            txtMonto.Location = new Point(67, 290);
+            txtMonto.Location = new Point(135, 437);
             txtMonto.Name = "txtMonto";
             txtMonto.ReadOnly = true;
             txtMonto.Size = new Size(120, 32);
@@ -690,7 +764,7 @@ namespace UI
             // 
             // txtConcepto
             // 
-            txtConcepto.Location = new Point(134, 226);
+            txtConcepto.Location = new Point(18, 368);
             txtConcepto.Multiline = true;
             txtConcepto.Name = "txtConcepto";
             txtConcepto.Size = new Size(296, 63);
@@ -700,7 +774,7 @@ namespace UI
             // 
             label2.AutoSize = true;
             label2.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
-            label2.Location = new Point(12, 229);
+            label2.Location = new Point(12, 337);
             label2.Name = "label2";
             label2.Size = new Size(116, 28);
             label2.TabIndex = 82;
@@ -709,7 +783,7 @@ namespace UI
             // numCantidad
             // 
             numCantidad.Enabled = false;
-            numCantidad.Location = new Point(53, 110);
+            numCantidad.Location = new Point(53, 148);
             numCantidad.Maximum = new decimal(new int[] { 9999, 0, 0, 0 });
             numCantidad.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
             numCantidad.Name = "numCantidad";
@@ -722,7 +796,7 @@ namespace UI
             lblCantidad.AutoSize = true;
             lblCantidad.Enabled = false;
             lblCantidad.Font = new Font("Segoe UI", 8F, FontStyle.Bold);
-            lblCantidad.Location = new Point(5, 114);
+            lblCantidad.Location = new Point(5, 152);
             lblCantidad.Name = "lblCantidad";
             lblCantidad.Size = new Size(47, 19);
             lblCantidad.TabIndex = 79;
@@ -763,9 +837,9 @@ namespace UI
             lstSugerenciasProductos.Enabled = false;
             lstSugerenciasProductos.FormattingEnabled = true;
             lstSugerenciasProductos.IntegralHeight = false;
-            lstSugerenciasProductos.Location = new Point(115, 110);
+            lstSugerenciasProductos.Location = new Point(115, 148);
             lstSugerenciasProductos.Name = "lstSugerenciasProductos";
-            lstSugerenciasProductos.Size = new Size(315, 109);
+            lstSugerenciasProductos.Size = new Size(315, 145);
             lstSugerenciasProductos.TabIndex = 81;
             lstSugerenciasProductos.Visible = false;
             // 
@@ -1079,6 +1153,8 @@ namespace UI
         private ListBox lstSugerenciasProductos;
         private Panel pnlIntereses;
         private CheckBox chkMora;
+        private Label lblMoraDiaria;
+        private TextBox txtMoraDiaria;
         private DataGridView dgvPlazos;
         private Label label14;
         private TextBox txtResumenFinanciamiento;
@@ -1108,5 +1184,9 @@ namespace UI
         private ComboBox cmbbuscarproductos;
         private Label label3;
         private DateTimePicker dtInicioDepago;
+        private Label lblNombrePersonalizado;
+        private TextBox txtNombrePersonalizado;
+        private Label lblPrecioPersonalizado;
+        private TextBox txtPrecioPersonalizado;
     }
 }

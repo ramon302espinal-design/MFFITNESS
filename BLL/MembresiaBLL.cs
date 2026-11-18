@@ -641,7 +641,8 @@ namespace BLL
             string metodoPago,
             string conceptoPago,
             string usuario,
-            DateTime? fechaVencimientoDeuda = null)
+            DateTime? fechaVencimientoDeuda = null,
+            bool omitirNotificacionWhatsApp = false)
         {
             if (ClienteNoElegibleParaFinanciamiento(clienteId, out string motivoFinanciamiento))
                 throw new Exception(motivoFinanciamiento);
@@ -768,9 +769,12 @@ namespace BLL
 
             MovimientoFinancieroNotifier.MembresiaFinanciada(result.CajaMovimientoId, result.DeudaId);
 
-            EnviarWhatsAppEnBackground(() =>
-                EnviarWhatsAppFinanciamiento(
-                    clienteId, planId, pagoInicial, fechaVencimientoDeuda, metodoPago, result));
+            if (!omitirNotificacionWhatsApp)
+            {
+                EnviarWhatsAppEnBackground(() =>
+                    EnviarWhatsAppFinanciamiento(
+                        clienteId, planId, pagoInicial, fechaVencimientoDeuda, metodoPago, result));
+            }
 
             return result;
         }

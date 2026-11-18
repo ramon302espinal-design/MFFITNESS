@@ -718,18 +718,12 @@ namespace BLL
         private static string FormatearMontoEspaciado(decimal monto) =>
             $"RD$ {monto.ToString("#,0.00", CultureInfo.GetCultureInfo("es-DO"))}";
 
-        /// <summary>Días de gracia (alineado a pnlIntereses) antes de acumular mora diaria.</summary>
-        private const int MoraAvisoDiasGracia = 3;
-
-        /// <summary>Mora diaria RD$ (alineado a pnlIntereses) tras el período de gracia.</summary>
-        private const decimal MoraAvisoPesosDiarios = 50m;
-
         public bool EnviarRecordatorioDeudaVenceHoy(int deudaId, bool forzar = false)
         {
             var deuda = ObtenerDeuda(deudaId);
             if (deuda == null) return false;
 
-            // Con mora activa el aviso del día de vencimiento es el de mora (50/día tras 3 días).
+            // Con mora activa el aviso del día de vencimiento es el de mora (gracia + RD$/día configurable).
             if (PrestamoTieneMoraActiva(deuda))
                 return EnviarAvisoMoraCuotaVencida(deudaId, forzar);
 
@@ -754,7 +748,7 @@ namespace BLL
         }
 
         /// <summary>
-        /// Día de vencimiento de la cuota con mora activa: aviso de gracia (3 días) y RD$50/día.
+        /// Día de vencimiento de la cuota con mora activa: aviso de gracia y RD$/día del préstamo.
         /// </summary>
         public bool EnviarAvisoMoraCuotaVencida(int deudaId, bool forzar = false)
         {
@@ -772,7 +766,8 @@ namespace BLL
                 deuda["Concepto"]?.ToString(),
                 LeerDecimal(deuda, "Saldo"),
                 LeerMontoCuotaPagar(deuda),
-                fechaPago);
+                fechaPago,
+                LeerMoraDiaria(deuda));
 
             return EnviarMensajeTemplado(clienteId, "AVISO_MORA_CUOTA_VENCIDA", new Dictionary<string, string>
             {
@@ -781,16 +776,17 @@ namespace BLL
         }
 
         /// <summary>
-        /// Detalle {{3}}: cuota vencida + aviso de mora RD$50/día tras 3 días sin saldar.
+        /// Detalle {{3}}: cuota vencida + aviso de mora (RD$/día del préstamo) tras gracia.
         /// </summary>
         private static string ConstruirDetalleAvisoMoraCuotaWhatsApp(
             string? concepto,
             decimal saldoPendiente,
             decimal cuotaVencida,
-            DateTime fechaPago)
+            DateTime fechaPago,
+            decimal moraDiaria)
         {
             string limpio = LimpiarConceptoParaAviso(concepto, "Financiamiento");
-            string moraTxt = FormatearMontoEspaciado(MoraAvisoPesosDiarios);
+            string moraTxt = FormatearMontoEspaciado(moraDiaria);
 
             return
                 "Tu cuota venció y no está saldada.\n" +
@@ -798,7 +794,7 @@ namespace BLL
                 $"Saldo pendiente: {FormatearMontoEspaciado(saldoPendiente)}\n" +
                 $"Cuota vencida: {FormatearMontoEspaciado(cuotaVencida)}\n" +
                 $"Fecha de pago: {fechaPago:dd/MM/yyyy}\n" +
-                $"Si no regularizas en {MoraAvisoDiasGracia} días, se generarán {moraTxt} por día de mora.\n" +
+                $"Si no regularizas en {MoraFinanciamientoHelper.DiasGracia} días, se generarán {moraTxt} por día de mora.\n" +
                 "Te recomendamos saldar tu cuota lo antes posible.";
         }
 
@@ -815,7 +811,7 @@ namespace BLL
         }
 
         /// <summary>
-        /// Aviso diario desde el día 3 de vencido: mora del día + acumulado (50, 100, 150…).
+        /// Aviso diario desde el día 3 de vencido: mora del día + acumulado (N × MoraDiaria).
         /// </summary>
         public bool EnviarAvisoMoraGenerada(int deudaId, bool forzar = false)
         {
@@ -826,10 +822,12 @@ namespace BLL
 
             DateTime fechaPago = LeerFechaPagoRecordatorio(deuda);
             int diasVencido = (DateTime.Today - fechaPago.Date).Days;
-            if (diasVencido < MoraAvisoDiasGracia)
+            if (diasVencido < MoraFinanciamientoHelper.DiasGracia)
                 return false;
 
-            if (!TryCalcularMoraAcumulada(diasVencido, out decimal moraHoy, out decimal moraAcumulada))
+            decimal moraDiaria = LeerMoraDiaria(deuda);
+            if (!MoraFinanciamientoHelper.TryCalcular(
+                    diasVencido, moraDiaria, out decimal moraHoy, out decimal moraAcumulada))
                 return false;
 
             int clienteId = Convert.ToInt32(deuda["ClienteId"]);
@@ -874,26 +872,16 @@ namespace BLL
                 "Te recomendamos saldar tu cuota lo antes posible para evitar que la mora siga aumentando.";
         }
 
-        /// <summary>
-        /// Misma fórmula que pnlIntereses: día 3 → $50, día 4 → $100, …
-        /// </summary>
-        private static bool TryCalcularMoraAcumulada(
-            int diasVencido,
-            out decimal moraHoy,
-            out decimal moraAcumulada)
+        private static decimal LeerMoraDiaria(DataRow row)
         {
-            moraHoy = 0m;
-            moraAcumulada = 0m;
-            if (diasVencido < MoraAvisoDiasGracia)
-                return false;
+            if (row.Table.Columns.Contains("MoraDiaria") && row["MoraDiaria"] != DBNull.Value)
+            {
+                decimal v = Convert.ToDecimal(row["MoraDiaria"]);
+                if (v > 0m)
+                    return MoraFinanciamientoHelper.NormalizarMoraDiaria(v);
+            }
 
-            int diasConMora = diasVencido - (MoraAvisoDiasGracia - 1);
-            if (diasConMora <= 0)
-                return false;
-
-            moraHoy = MoraAvisoPesosDiarios;
-            moraAcumulada = diasConMora * MoraAvisoPesosDiarios;
-            return true;
+            return MoraFinanciamientoHelper.MoraDiariaDefault;
         }
 
         public bool EnviarRecordatorioDeuda(int deudaId, bool forzar = false)
@@ -1399,7 +1387,7 @@ namespace BLL
 
                 DateTime fechaPago = LeerFechaPagoRecordatorio(row);
                 int diasVencido = (hoy - fechaPago).Days;
-                if (diasVencido < MoraAvisoDiasGracia)
+                if (diasVencido < MoraFinanciamientoHelper.DiasGracia)
                     continue;
 
                 int deudaId = Convert.ToInt32(row["Id"]);
@@ -1413,7 +1401,9 @@ namespace BLL
                 // Evidencia en historial (no capitaliza Saldo); luego WhatsApp.
                 try
                 {
-                    if (!TryCalcularMoraAcumulada(diasVencido, out decimal moraHoy, out decimal moraAcum))
+                    decimal moraDiaria = LeerMoraDiaria(row);
+                    if (!MoraFinanciamientoHelper.TryCalcular(
+                            diasVencido, moraDiaria, out decimal moraHoy, out decimal moraAcum))
                         continue;
 
                     deudaDAL.RegistrarMoraGeneradaEvidencia(

@@ -1259,6 +1259,9 @@ VALUES
         // ===============================
         public DataTable ObtenerDeudas(bool soloActivas = true)
         {
+            // Asegura columna MoraDiaria (0049) antes del SELECT.
+            new PrestamoCuotasDAL().EnsureSchema();
+
             // Pendientes reales: ACTIVA con saldo > 0 (mismo criterio que Estado Clientes y WhatsApp).
             // LEFT JOIN PrestamosCuotas: solo lectura/display; no cambia Saldo ni abonos.
             string condicionEstado = soloActivas ? "WHERE d.Estado = 'ACTIVA' AND d.Saldo > 0" : string.Empty;
@@ -1293,6 +1296,7 @@ VALUES
                     WHEN pc.ActivarMora = 1 THEN N'Sí'
                     ELSE N'No'
                 END AS MoraPrestamo,
+                CAST(ISNULL(pc.MoraDiaria, 50) AS DECIMAL(18,2)) AS MoraDiaria,
                 prox.ProximaCuotaNumero,
                 prox.ProximaCuotaFecha,
                 prox.ProximaCuotaMonto,

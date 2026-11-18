@@ -19,8 +19,11 @@ namespace UI
     {
         /// <summary>Sentinel en cmbTipoPlan: no es un Plan de membresía.</summary>
         private const int PlanIdProductoCredito = -1;
+        private const int PlanIdPersonalizarVenta = -2;
         private const string NombreProductoCredito = "PRODUCTO A CRÉDITO";
+        private const string NombrePersonalizarVenta = "PERSONALIZAR VENTA";
         private const int CantidadMaximaSinProducto = 9999;
+        private const int ProductoIdLineaManual = 0;
 
         private readonly ClienteBLL clienteBLL = new ClienteBLL();
         private readonly PlanBLL planBLL = new PlanBLL();
@@ -37,6 +40,10 @@ namespace UI
         /// <summary>Producto elegido en el buscador y aún sin confirmar con AGREGAR.</summary>
         private DataRow? _productoPendiente;
         private decimal _precioUnitarioPendiente;
+        /// <summary>Borrador de línea manual (PERSONALIZAR VENTA) antes de AGREGAR.</summary>
+        private string _nombreManualPendiente = string.Empty;
+        private decimal _precioManualPendiente;
+        private bool _manualPendienteActivo;
         private decimal _precioPlan;
         private bool _crearDeudaInicializado;
         private bool _suppressDatosClienteUi;
@@ -94,7 +101,7 @@ namespace UI
             CargarClientes();
             CargarPlanes();
             CargarProductosInventario();
-            AplicarModoProductoCredito(false);
+            AplicarModoOperacionLineas(modoProducto: false, modoPersonalizar: false);
             CalcularSaldoRestante();
         }
 
@@ -121,6 +128,20 @@ namespace UI
             btnlimpiar.Click -= btnlimpiar_Click;
             btnlimpiar.Click += btnlimpiar_Click;
 
+            if (txtNombrePersonalizado != null)
+            {
+                txtNombrePersonalizado.TextChanged -= CamposPersonalizar_TextChanged;
+                txtNombrePersonalizado.TextChanged += CamposPersonalizar_TextChanged;
+            }
+
+            if (txtPrecioPersonalizado != null)
+            {
+                txtPrecioPersonalizado.TextChanged -= CamposPersonalizar_TextChanged;
+                txtPrecioPersonalizado.TextChanged += CamposPersonalizar_TextChanged;
+                txtPrecioPersonalizado.KeyPress -= txtPrecioPersonalizado_KeyPress;
+                txtPrecioPersonalizado.KeyPress += txtPrecioPersonalizado_KeyPress;
+            }
+
             txtPagodeinicio.TextChanged -= txtPagodeinicio_TextChanged;
             txtPagodeinicio.TextChanged += txtPagodeinicio_TextChanged;
             txtPagodeinicio.KeyPress -= txtPagodeinicio_KeyPress;
@@ -131,13 +152,14 @@ namespace UI
             btnCancelar.Click -= btnCancelar_Click;
             btnCancelar.Click += btnCancelar_Click;
 
-            // Lista legacy: ya no se usa (reemplazada por cmbbuscarproductos).
             if (lstSugerenciasProductos != null)
             {
                 lstSugerenciasProductos.Visible = false;
                 lstSugerenciasProductos.Enabled = false;
                 lstSugerenciasProductos.TabStop = false;
             }
+
+            OcultarCamposPersonalizar();
         }
 
         private void CablearDatosClienteUi()
@@ -389,6 +411,15 @@ namespace UI
                 credito["Etiqueta"] = "Producto a crédito (solo suplementos)";
                 opciones.Rows.Add(credito);
 
+                DataRow personalizar = opciones.NewRow();
+                personalizar["Id"] = PlanIdPersonalizarVenta;
+                personalizar["Nombre"] = NombrePersonalizarVenta;
+                personalizar["Precio"] = 0m;
+                if (opciones.Columns.Contains("DuracionDias"))
+                    personalizar["DuracionDias"] = 0;
+                personalizar["Etiqueta"] = "Personalizar venta (nombre y precio manual)";
+                opciones.Rows.Add(personalizar);
+
                 cmbTipoPlan.DisplayMember = "Etiqueta";
                 cmbTipoPlan.ValueMember = "Id";
                 cmbTipoPlan.DataSource = opciones;
@@ -437,33 +468,209 @@ namespace UI
             return string.Equals(cmbTipoPlan.Text?.Trim(), NombreProductoCredito, StringComparison.OrdinalIgnoreCase);
         }
 
-        private void AplicarModoProductoCredito(bool activo)
+        private bool EsPersonalizarVentaSeleccionado()
         {
-            lblBuscarProducto.Enabled = activo;
-            cmbbuscarproductos.Enabled = activo;
-            lblCantidad.Enabled = activo;
-            numCantidad.Enabled = activo;
+            if (cmbTipoPlan.SelectedIndex < 0 || cmbTipoPlan.SelectedValue == null)
+                return false;
 
-            // Deja claro en UI: crédito de producto = solo Suplementos.
+            if (int.TryParse(cmbTipoPlan.SelectedValue.ToString(), out int id) && id == PlanIdPersonalizarVenta)
+                return true;
+
+            return string.Equals(cmbTipoPlan.Text?.Trim(), NombrePersonalizarVenta, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>Producto a crédito o personalizar venta: usan líneas + AGREGAR + plazos.</summary>
+        private bool EsModoConLineasCredito() =>
+            EsProductoCreditoSeleccionado() || EsPersonalizarVentaSeleccionado();
+
+        private void AplicarModoProductoCredito(bool activo) =>
+            AplicarModoOperacionLineas(modoProducto: activo, modoPersonalizar: false);
+
+        private void AplicarModoOperacionLineas(bool modoProducto, bool modoPersonalizar)
+        {
+            bool activoLineas = modoProducto || modoPersonalizar;
+
             if (lblBuscarProducto != null)
-                lblBuscarProducto.Text = activo ? "SUPLEMENTO" : "PRODUCTO";
+            {
+                lblBuscarProducto.Visible = modoProducto;
+                lblBuscarProducto.Enabled = modoProducto;
+                lblBuscarProducto.Text = modoProducto ? "SUPLEMENTO" : "PRODUCTO";
+            }
+
+            if (cmbbuscarproductos != null)
+            {
+                cmbbuscarproductos.Visible = modoProducto;
+                cmbbuscarproductos.Enabled = modoProducto;
+            }
+
+            AplicarVisibilidadPersonalizar(modoPersonalizar);
+            AplicarLayoutPnlOperacion(modoProducto, modoPersonalizar);
+
+            lblCantidad.Enabled = activoLineas;
+            numCantidad.Enabled = activoLineas;
 
             txtConcepto.Enabled = true;
             txtPagodeinicio.Enabled = true;
             pnlCrearDeuda.Enabled = true;
             pnlOperacion.Enabled = true;
 
-            if (!activo)
+            if (!modoProducto)
                 RestablecerComboBuscarProductos();
 
-            if (activo && numCantidad.Value < 1)
+            if (!modoPersonalizar)
+                LimpiarCamposPersonalizar();
+
+            if (activoLineas && numCantidad.Value < 1)
                 numCantidad.Value = 1;
 
             SincronizarBotonesProducto();
         }
 
+        private void AplicarVisibilidadPersonalizar(bool visible)
+        {
+            if (lblNombrePersonalizado != null)
+            {
+                lblNombrePersonalizado.Visible = visible;
+                lblNombrePersonalizado.Enabled = visible;
+            }
+
+            if (txtNombrePersonalizado != null)
+            {
+                txtNombrePersonalizado.Visible = visible;
+                txtNombrePersonalizado.Enabled = visible;
+            }
+
+            if (lblPrecioPersonalizado != null)
+            {
+                lblPrecioPersonalizado.Visible = visible;
+                lblPrecioPersonalizado.Enabled = visible;
+            }
+
+            if (txtPrecioPersonalizado != null)
+            {
+                txtPrecioPersonalizado.Visible = visible;
+                txtPrecioPersonalizado.Enabled = visible;
+            }
+
+            if (lstSugerenciasProductos != null)
+            {
+                lstSugerenciasProductos.Visible = visible;
+                lstSugerenciasProductos.Enabled = visible;
+                lstSugerenciasProductos.TabStop = visible;
+                if (!visible)
+                    lstSugerenciasProductos.Items.Clear();
+            }
+        }
+
+        private void OcultarCamposPersonalizar() => AplicarVisibilidadPersonalizar(false);
+
+        /// <summary>
+        /// Layout fijo de pnlOperacion según operación.
+        /// PERSONALIZAR sigue la 2.ª imagen: Nombre → Precio → CANT+lista → AGREGAR/LIMPIAR → CONCEPTO → TOTAL → pago.
+        /// </summary>
+        private void AplicarLayoutPnlOperacion(bool modoProducto, bool modoPersonalizar)
+        {
+            if (modoPersonalizar)
+            {
+                // Fila Nombre
+                if (lblNombrePersonalizado != null)
+                    lblNombrePersonalizado.Location = new System.Drawing.Point(7, 78);
+                if (txtNombrePersonalizado != null)
+                {
+                    txtNombrePersonalizado.Location = new System.Drawing.Point(109, 75);
+                    txtNombrePersonalizado.Size = new System.Drawing.Size(324, 27);
+                }
+
+                // Fila Precio (completa, sin solapar la lista)
+                if (lblPrecioPersonalizado != null)
+                    lblPrecioPersonalizado.Location = new System.Drawing.Point(7, 114);
+                if (txtPrecioPersonalizado != null)
+                {
+                    txtPrecioPersonalizado.Location = new System.Drawing.Point(109, 111);
+                    txtPrecioPersonalizado.Size = new System.Drawing.Size(125, 27);
+                }
+
+                // CANT + lista a la derecha (lista no sube a Precio)
+                const int yCant = 148;
+                lblCantidad.Location = new System.Drawing.Point(5, yCant + 4);
+                numCantidad.Location = new System.Drawing.Point(53, yCant);
+
+                if (lstSugerenciasProductos != null)
+                {
+                    lstSugerenciasProductos.Location = new System.Drawing.Point(115, yCant);
+                    lstSugerenciasProductos.Size = new System.Drawing.Size(315, 145);
+                }
+
+                // Botones bajo CANT, a la izquierda de la lista
+                btnagregar.Location = new System.Drawing.Point(18, 185);
+                btnlimpiar.Location = new System.Drawing.Point(18, 224);
+
+                // CONCEPTO / TOTAL / pago debajo de la lista
+                label2.Location = new System.Drawing.Point(12, 305);
+                txtConcepto.Location = new System.Drawing.Point(18, 335);
+                txtConcepto.Size = new System.Drawing.Size(400, 55);
+
+                lblMontoRd.Location = new System.Drawing.Point(12, 400);
+                txtMonto.Location = new System.Drawing.Point(135, 400);
+
+                pnlCrearDeuda.Location = new System.Drawing.Point(22, 440);
+
+                // Z-order: lista detrás; campos y botones delante
+                if (lstSugerenciasProductos != null)
+                    lstSugerenciasProductos.SendToBack();
+                btnagregar.BringToFront();
+                btnlimpiar.BringToFront();
+                lblCantidad.BringToFront();
+                numCantidad.BringToFront();
+                if (lblPrecioPersonalizado != null) lblPrecioPersonalizado.BringToFront();
+                if (txtPrecioPersonalizado != null) txtPrecioPersonalizado.BringToFront();
+                if (lblNombrePersonalizado != null) lblNombrePersonalizado.BringToFront();
+                if (txtNombrePersonalizado != null) txtNombrePersonalizado.BringToFront();
+                return;
+            }
+
+            // Producto a crédito / plan: layout original compacto
+            const int yCantProd = 110;
+            lblCantidad.Location = new System.Drawing.Point(5, yCantProd + 4);
+            numCantidad.Location = new System.Drawing.Point(53, yCantProd);
+
+            if (lstSugerenciasProductos != null)
+            {
+                lstSugerenciasProductos.Location = new System.Drawing.Point(115, yCantProd);
+                lstSugerenciasProductos.Size = new System.Drawing.Size(315, 109);
+            }
+
+            btnagregar.Location = new System.Drawing.Point(18, 257);
+            btnlimpiar.Location = new System.Drawing.Point(18, 296);
+
+            label2.Location = new System.Drawing.Point(12, 337);
+            txtConcepto.Location = new System.Drawing.Point(18, 368);
+            txtConcepto.Size = new System.Drawing.Size(296, 63);
+
+            lblMontoRd.Location = new System.Drawing.Point(12, 437);
+            txtMonto.Location = new System.Drawing.Point(135, 437);
+
+            pnlCrearDeuda.Location = new System.Drawing.Point(22, 476);
+
+            if (modoProducto)
+            {
+                if (lblBuscarProducto != null)
+                    lblBuscarProducto.BringToFront();
+                if (cmbbuscarproductos != null)
+                    cmbbuscarproductos.BringToFront();
+            }
+        }
+
         private void SincronizarBotonesProducto()
         {
+            if (EsPersonalizarVentaSeleccionado())
+            {
+                bool pendienteOk = TieneBorradorPersonalizarValido();
+                btnagregar.Enabled = pendienteOk;
+                btnlimpiar.Enabled = pendienteOk || _lineas.Count > 0 || _manualPendienteActivo;
+                return;
+            }
+
             bool productoCredito = EsProductoCreditoSeleccionado();
             btnagregar.Enabled = productoCredito && _productoPendiente != null;
             btnlimpiar.Enabled = productoCredito && (_productoPendiente != null || _lineas.Count > 0);
@@ -474,8 +681,103 @@ namespace UI
             _lineas.Clear();
             _productoPendiente = null;
             _precioUnitarioPendiente = 0m;
+            LimpiarBorradorPersonalizar();
             RestablecerComboBuscarProductos();
+            LimpiarCamposPersonalizar();
+            if (lstSugerenciasProductos != null)
+                lstSugerenciasProductos.Items.Clear();
             ResetearCantidad();
+        }
+
+        private void LimpiarCamposPersonalizar()
+        {
+            if (txtNombrePersonalizado != null)
+                txtNombrePersonalizado.Clear();
+            if (txtPrecioPersonalizado != null)
+                txtPrecioPersonalizado.Clear();
+        }
+
+        private void LimpiarBorradorPersonalizar()
+        {
+            _manualPendienteActivo = false;
+            _nombreManualPendiente = string.Empty;
+            _precioManualPendiente = 0m;
+        }
+
+        private bool TieneBorradorPersonalizarValido()
+        {
+            string nombre = txtNombrePersonalizado?.Text?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(nombre))
+                return false;
+
+            return TryLeerPrecioPersonalizado(out decimal precio) && precio > 0m;
+        }
+
+        private bool TryLeerPrecioPersonalizado(out decimal precio)
+        {
+            precio = 0m;
+            string texto = txtPrecioPersonalizado?.Text?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(texto))
+                return false;
+
+            return decimal.TryParse(texto, System.Globalization.NumberStyles.Number,
+                       System.Globalization.CultureInfo.CurrentCulture, out precio)
+                   || decimal.TryParse(texto, System.Globalization.NumberStyles.Number,
+                       System.Globalization.CultureInfo.InvariantCulture, out precio);
+        }
+
+        private void CamposPersonalizar_TextChanged(object? sender, EventArgs e)
+        {
+            if (!EsPersonalizarVentaSeleccionado())
+                return;
+
+            ActualizarBorradorPersonalizarDesdeUi();
+            RecalcularProductoCredito();
+            SincronizarBotonesProducto();
+        }
+
+        private void txtPrecioPersonalizado_KeyPress(object? sender, KeyPressEventArgs e)
+        {
+            if (!char.IsDigit(e.KeyChar) && e.KeyChar != '.' && e.KeyChar != ',' && !char.IsControl(e.KeyChar))
+                e.Handled = true;
+        }
+
+        private void ActualizarBorradorPersonalizarDesdeUi()
+        {
+            string nombre = txtNombrePersonalizado?.Text?.Trim() ?? string.Empty;
+            if (!string.IsNullOrWhiteSpace(nombre)
+                && TryLeerPrecioPersonalizado(out decimal precio)
+                && precio > 0m)
+            {
+                _manualPendienteActivo = true;
+                _nombreManualPendiente = nombre;
+                _precioManualPendiente = Math.Round(precio, 2, MidpointRounding.AwayFromZero);
+            }
+            else
+            {
+                LimpiarBorradorPersonalizar();
+            }
+        }
+
+        private void RefrescarListaPersonalizar()
+        {
+            if (lstSugerenciasProductos == null)
+                return;
+
+            lstSugerenciasProductos.BeginUpdate();
+            try
+            {
+                lstSugerenciasProductos.Items.Clear();
+                foreach (var linea in ObtenerLineasEfectivas())
+                {
+                    lstSugerenciasProductos.Items.Add(
+                        $"{linea.Cantidad} × {linea.Nombre} @ ${linea.PrecioUnitario:N2} = ${linea.Total:N2}");
+                }
+            }
+            finally
+            {
+                lstSugerenciasProductos.EndUpdate();
+            }
         }
 
         private void ResetearCantidad()
@@ -490,20 +792,22 @@ namespace UI
             LimpiarProductosCredito();
 
             bool productoCredito = EsProductoCreditoSeleccionado();
-            AplicarModoProductoCredito(productoCredito);
+            bool personalizar = EsPersonalizarVentaSeleccionado();
+            AplicarModoOperacionLineas(modoProducto: productoCredito, modoPersonalizar: personalizar);
 
-            if (productoCredito)
+            if (productoCredito || personalizar)
             {
                 txtMonto.Text = "0.00";
                 txtConcepto.Clear();
                 if (string.IsNullOrWhiteSpace(txtPagodeinicio.Text))
                     txtPagodeinicio.Text = "0";
                 CalcularSaldoRestante();
+                if (personalizar)
+                    txtNombrePersonalizado?.Focus();
                 return;
             }
 
             ResetearInteresesPlazosUi();
-            pnlIntereses.Enabled = false;
 
             if (cmbTipoPlan.SelectedItem is DataRowView row &&
                 row["Precio"] != DBNull.Value)
@@ -529,6 +833,7 @@ namespace UI
             if (string.IsNullOrWhiteSpace(txtPagodeinicio.Text))
                 txtPagodeinicio.Text = "0";
 
+            // Activa interés/plazos si hay saldo pendiente (cualquier plan del combo).
             CalcularSaldoRestante();
         }
 
@@ -552,13 +857,18 @@ namespace UI
         /// </summary>
         private void btnlimpiar_Click(object sender, EventArgs e)
         {
-            if (!EsProductoCreditoSeleccionado())
+            if (!EsModoConLineasCredito())
                 return;
 
+            bool personalizar = EsPersonalizarVentaSeleccionado();
             LimpiarProductosCredito();
             RecalcularProductoCredito();
             SincronizarBotonesProducto();
-            cmbbuscarproductos.Focus();
+
+            if (personalizar)
+                txtNombrePersonalizado?.Focus();
+            else
+                cmbbuscarproductos.Focus();
         }
 
         /// <summary>
@@ -612,14 +922,23 @@ namespace UI
 
         private void numCantidad_ValueChanged(object? sender, EventArgs e)
         {
-            if (!EsProductoCreditoSeleccionado())
+            if (!EsModoConLineasCredito())
                 return;
+
+            if (EsPersonalizarVentaSeleccionado())
+                ActualizarBorradorPersonalizarDesdeUi();
 
             RecalcularProductoCredito();
         }
 
         private void btnagregar_Click(object sender, EventArgs e)
         {
+            if (EsPersonalizarVentaSeleccionado())
+            {
+                AgregarLineaPersonalizar();
+                return;
+            }
+
             if (!EsProductoCreditoSeleccionado())
                 return;
 
@@ -682,11 +1001,48 @@ namespace UI
             cmbbuscarproductos.Focus();
         }
 
+        private void AgregarLineaPersonalizar()
+        {
+            ActualizarBorradorPersonalizarDesdeUi();
+
+            string nombre = txtNombrePersonalizado?.Text?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(nombre))
+            {
+                MessageBox.Show("Escriba el nombre del producto.");
+                txtNombrePersonalizado?.Focus();
+                return;
+            }
+
+            if (!TryLeerPrecioPersonalizado(out decimal precio) || precio <= 0m)
+            {
+                MessageBox.Show("Ingrese un precio válido mayor a 0.");
+                txtPrecioPersonalizado?.Focus();
+                return;
+            }
+
+            int cantidad = (int)numCantidad.Value;
+            if (cantidad < 1)
+            {
+                MessageBox.Show("La cantidad debe ser al menos 1.");
+                return;
+            }
+
+            precio = Math.Round(precio, 2, MidpointRounding.AwayFromZero);
+            AcumularLineaManual(nombre, precio, cantidad);
+
+            LimpiarBorradorPersonalizar();
+            LimpiarCamposPersonalizar();
+            ResetearCantidad();
+            RecalcularProductoCredito();
+            SincronizarBotonesProducto();
+            txtNombrePersonalizado?.Focus();
+        }
+
         private void AcumularLinea(int productoId, string nombre, decimal precioUnitario, int cantidad)
         {
             foreach (var linea in _lineas)
             {
-                if (linea.ProductoId == productoId)
+                if (linea.ProductoId == productoId && productoId != ProductoIdLineaManual)
                 {
                     linea.Cantidad += cantidad;
                     return;
@@ -702,8 +1058,30 @@ namespace UI
             });
         }
 
+        private void AcumularLineaManual(string nombre, decimal precioUnitario, int cantidad)
+        {
+            foreach (var linea in _lineas)
+            {
+                if (linea.ProductoId == ProductoIdLineaManual
+                    && string.Equals(linea.Nombre, nombre, StringComparison.OrdinalIgnoreCase)
+                    && linea.PrecioUnitario == precioUnitario)
+                {
+                    linea.Cantidad += cantidad;
+                    return;
+                }
+            }
+
+            _lineas.Add(new LineaProductoCredito
+            {
+                ProductoId = ProductoIdLineaManual,
+                Nombre = nombre,
+                PrecioUnitario = precioUnitario,
+                Cantidad = cantidad
+            });
+        }
+
         /// <summary>
-        /// Líneas confirmadas + el producto pendiente del buscador (preview en tiempo real).
+        /// Líneas confirmadas + borrador pendiente (preview en tiempo real).
         /// </summary>
         private List<LineaProductoCredito> ObtenerLineasEfectivas()
         {
@@ -719,11 +1097,36 @@ namespace UI
                 });
             }
 
-            if (_productoPendiente == null)
-                return efectivas;
-
             int cantidad = (int)numCantidad.Value;
             if (cantidad < 1) cantidad = 1;
+
+            if (EsPersonalizarVentaSeleccionado() && _manualPendienteActivo
+                && !string.IsNullOrWhiteSpace(_nombreManualPendiente)
+                && _precioManualPendiente > 0m)
+            {
+                foreach (var linea in efectivas)
+                {
+                    if (linea.ProductoId == ProductoIdLineaManual
+                        && string.Equals(linea.Nombre, _nombreManualPendiente, StringComparison.OrdinalIgnoreCase)
+                        && linea.PrecioUnitario == _precioManualPendiente)
+                    {
+                        linea.Cantidad += cantidad;
+                        return efectivas;
+                    }
+                }
+
+                efectivas.Add(new LineaProductoCredito
+                {
+                    ProductoId = ProductoIdLineaManual,
+                    Nombre = _nombreManualPendiente,
+                    PrecioUnitario = _precioManualPendiente,
+                    Cantidad = cantidad
+                });
+                return efectivas;
+            }
+
+            if (_productoPendiente == null)
+                return efectivas;
 
             int productoId = Convert.ToInt32(_productoPendiente["Id"]);
             foreach (var linea in efectivas)
@@ -765,9 +1168,18 @@ namespace UI
 
             _precioPlan = Math.Round(total, 2, MidpointRounding.AwayFromZero);
             txtMonto.Text = _precioPlan.ToString("N2");
-            txtConcepto.Text = concepto.Length > 0
-                ? concepto.Append(" a credito").ToString()
-                : string.Empty;
+
+            if (EsPersonalizarVentaSeleccionado())
+            {
+                // Concepto es manual; no se sobrescribe. Solo refresca la lista de ítems.
+                RefrescarListaPersonalizar();
+            }
+            else
+            {
+                txtConcepto.Text = concepto.Length > 0
+                    ? concepto.Append(" a credito").ToString()
+                    : string.Empty;
+            }
 
             CalcularSaldoRestante();
         }
@@ -859,18 +1271,15 @@ namespace UI
         }
 
         /// <summary>
-        /// Sin UI de fecha límite: producto → última cuota del cronograma; membresía → hoy+30.
+        /// Sin UI de fecha límite: con plazos → última cuota; si no → hoy+30.
         /// </summary>
         private DateTime? ResolverFechaVencimientoDeuda(decimal saldo)
         {
             if (saldo <= 0m)
                 return null;
 
-            if (EsProductoCreditoSeleccionado()
-                && _ultimoCronogramaUi?.Cuotas is { Count: > 0 } cuotas)
-            {
+            if (_ultimoCronogramaUi?.Cuotas is { Count: > 0 } cuotas)
                 return cuotas[^1].FechaVencimiento.Date;
-            }
 
             return DateTime.Today.AddDays(30);
         }
@@ -886,10 +1295,16 @@ namespace UI
             if (!int.TryParse(cmbTipoPlan.SelectedValue.ToString(), out planId))
                 return false;
 
-            // -1 = producto a crédito (válido); 0 o negativo distinto de sentinel = inválido
+            // Sentinels de operación (no son planes de membresía).
             if (planId == PlanIdProductoCredito)
             {
                 nombrePlan = NombreProductoCredito;
+                return true;
+            }
+
+            if (planId == PlanIdPersonalizarVenta)
+            {
+                nombrePlan = NombrePersonalizarVenta;
                 return true;
             }
 
@@ -910,14 +1325,16 @@ namespace UI
 
         /// <summary>
         /// Plan real de membresía: cualquier nombre que venga de Planes.
-        /// Solo se descarta el pseudo-plan de producto a crédito, que se valida por su Id.
+        /// Se descartan los pseudo-planes de operaciones especiales.
         /// </summary>
         private static bool EsNombrePlanMembresia(string? nombre)
         {
             if (string.IsNullOrWhiteSpace(nombre))
                 return false;
 
-            return !nombre.Trim().Equals(NombreProductoCredito, StringComparison.OrdinalIgnoreCase);
+            string n = nombre.Trim();
+            return !n.Equals(NombreProductoCredito, StringComparison.OrdinalIgnoreCase)
+                && !n.Equals(NombrePersonalizarVenta, StringComparison.OrdinalIgnoreCase);
         }
 
         private bool VerificarCajaSiHayPagoInicial(decimal pagoInicial)
@@ -946,11 +1363,42 @@ namespace UI
 
             if (!TryObtenerPlanSeleccionado(out _, out _))
             {
-                MessageBox.Show("Seleccione una operación: un plan de membresía o Producto a crédito.");
+                MessageBox.Show("Seleccione una operación: plan, Producto a crédito o Personalizar venta.");
                 return false;
             }
 
-            if (EsProductoCreditoSeleccionado())
+            if (EsPersonalizarVentaSeleccionado())
+            {
+                // Solo líneas confirmadas con AGREGAR (no el borrador).
+                if (_lineas.Count == 0)
+                {
+                    MessageBox.Show("Escriba nombre y precio, luego pulse AGREGAR.");
+                    txtNombrePersonalizado?.Focus();
+                    return false;
+                }
+
+                decimal totalConfirmado = 0m;
+                foreach (var linea in _lineas)
+                {
+                    if (linea.Cantidad < 1)
+                    {
+                        MessageBox.Show($"La cantidad de {linea.Nombre} debe ser al menos 1.");
+                        return false;
+                    }
+
+                    if (linea.PrecioUnitario <= 0m)
+                    {
+                        MessageBox.Show($"«{linea.Nombre}» no tiene un precio válido.");
+                        return false;
+                    }
+
+                    totalConfirmado += linea.Total;
+                }
+
+                _precioPlan = Math.Round(totalConfirmado, 2, MidpointRounding.AwayFromZero);
+                txtMonto.Text = _precioPlan.ToString("N2");
+            }
+            else if (EsProductoCreditoSeleccionado())
             {
                 var lineas = ObtenerLineasEfectivas();
                 if (lineas.Count == 0)
@@ -979,8 +1427,8 @@ namespace UI
 
             if (_precioPlan <= 0)
             {
-                MessageBox.Show(EsProductoCreditoSeleccionado()
-                    ? "Los productos seleccionados no tienen un precio de venta válido."
+                MessageBox.Show(EsModoConLineasCredito()
+                    ? "Agregue al menos un ítem con precio válido."
                     : "El plan seleccionado no tiene un precio válido.");
                 return false;
             }
@@ -988,6 +1436,7 @@ namespace UI
             if (string.IsNullOrWhiteSpace(txtConcepto.Text))
             {
                 MessageBox.Show("Ingrese un concepto.");
+                txtConcepto.Focus();
                 return false;
             }
 
@@ -1001,8 +1450,8 @@ namespace UI
             decimal saldo = _precioPlan - pagoInicio;
             if (saldo < 0) saldo = 0m;
 
-            // Producto a crédito con saldo: exige cronograma del módulo nuevo.
-            if (EsProductoCreditoSeleccionado() && saldo > 0)
+            // Cualquier operación con saldo: exige cronograma de plazos/interés.
+            if (saldo > 0)
             {
                 if (!TryObtenerCronogramaUi(out _, out string errorCronograma))
                 {
@@ -1033,14 +1482,22 @@ namespace UI
 
                 string usuario = string.IsNullOrWhiteSpace(Sesion.Usuario) ? "ADMIN" : Sesion.Usuario;
                 string conceptoPago = string.IsNullOrWhiteSpace(txtConcepto.Text)
-                    ? (EsProductoCreditoSeleccionado()
-                        ? "Producto a credito"
-                        : $"Pago inicial - Membresía {nombrePlan}")
+                    ? (EsPersonalizarVentaSeleccionado()
+                        ? "Venta personalizada"
+                        : EsProductoCreditoSeleccionado()
+                            ? "Producto a credito"
+                            : $"Pago inicial - Membresía {nombrePlan}")
                     : txtConcepto.Text.Trim();
 
                 DateTime? fechaVencimientoDeuda = ResolverFechaVencimientoDeuda(saldo);
 
-                // Producto a crédito: no bloquea por deuda pendiente (es venta, no plan).
+                // Operaciones de líneas: no bloquean por deuda pendiente de plan.
+                if (EsPersonalizarVentaSeleccionado())
+                {
+                    GuardarPersonalizarVenta(clienteId, pagoInicio, saldo, conceptoPago, fechaVencimientoDeuda, usuario);
+                    return;
+                }
+
                 if (EsProductoCreditoSeleccionado())
                 {
                     GuardarProductoCredito(clienteId, pagoInicio, saldo, conceptoPago, fechaVencimientoDeuda, usuario);
@@ -1060,6 +1517,19 @@ namespace UI
                     return;
                 }
 
+                PrestamoCronogramaDto? cronogramaPlan = null;
+                if (saldo > 0)
+                {
+                    if (!TryObtenerCronogramaUi(out PrestamoCronogramaDto cPlan, out string errorCronogramaPlan))
+                    {
+                        MessageBox.Show(errorCronogramaPlan, "Plazos e interés", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+
+                    cronogramaPlan = cPlan;
+                    fechaVencimientoDeuda = cPlan.Cuotas[^1].FechaVencimiento.Date;
+                }
+
                 // Ciclo completo POS: membresía + deuda + caja + historial (misma TX en BLL).
                 var result = MembresiaCommandService.VenderMembresiaFinanciada(
                     clienteId,
@@ -1068,7 +1538,8 @@ namespace UI
                     "Efectivo",
                     conceptoPago,
                     fechaVencimientoDeuda,
-                    usuario);
+                    usuario,
+                    omitirNotificacionWhatsApp: cronogramaPlan != null);
 
                 if (!result.Success)
                 {
@@ -1080,7 +1551,63 @@ namespace UI
                     return;
                 }
 
-                MostrarExitoYLimpiar(nombrePlan, pagoInicio, saldo, fechaVencimientoDeuda);
+                decimal saldoMostrar = saldo;
+                string extraPrestamoPlan = string.Empty;
+
+                if (cronogramaPlan != null
+                    && result.Payload is BLL.Models.MembresiaOperacionResult operacionPlan
+                    && operacionPlan.DeudaId > 0)
+                {
+                    try
+                    {
+                        PersistirCedulaYTrabajoSiAplica();
+                        new PrestamoCuotasBLL().RegistrarTrasDeudaProductoCredito(
+                            operacionPlan.DeudaId,
+                            clienteId,
+                            cronogramaPlan,
+                            usuario,
+                            conceptoPago);
+
+                        saldoMostrar = cronogramaPlan.TotalConInteres;
+                        extraPrestamoPlan =
+                            $"\nPlazos: {cronogramaPlan.NumeroPlazos} ({cronogramaPlan.Frecuencia})" +
+                            $"\nInterés fijo: {cronogramaPlan.InteresPorcentaje:N2}% (${cronogramaPlan.InteresTotal:N2})" +
+                            $"\nTotal con interés: ${cronogramaPlan.TotalConInteres:N2}" +
+                            FormatearLineaMoraCronograma(cronogramaPlan);
+                    }
+                    catch (Exception exPrestamo)
+                    {
+                        try
+                        {
+                            deudaBLL.NotificarDeudaCreadaPostCommit(
+                                clienteId,
+                                conceptoPago,
+                                saldo,
+                                fechaVencimientoDeuda ?? DateTime.Today.AddDays(30),
+                                operacionPlan.DeudaId,
+                                pagoInicio > 0);
+                        }
+                        catch
+                        {
+                            // No bloquear UI por el aviso.
+                        }
+
+                        MessageBox.Show(
+                            "La membresía/deuda se registró, pero falló el cronograma de plazos:\n" + exPrestamo.Message +
+                            "\n\nRevise la deuda en Gestión y complete el préstamo si hace falta.",
+                            "Plazos",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Warning);
+                    }
+                }
+
+                MostrarExitoYLimpiar(
+                    nombrePlan,
+                    pagoInicio,
+                    saldoMostrar,
+                    fechaVencimientoDeuda,
+                    esProducto: false,
+                    extraPrestamoPlan);
             }
             catch (Exception ex)
             {
@@ -1090,6 +1617,136 @@ namespace UI
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
             }
+        }
+
+        /// <summary>
+        /// Venta personalizada: deuda + caja (pago inicio) + plazos opcionales. Sin inventario.
+        /// </summary>
+        private void GuardarPersonalizarVenta(
+            int clienteId,
+            decimal pagoInicio,
+            decimal saldo,
+            string concepto,
+            DateTime? fechaVencimientoDeuda,
+            string usuario)
+        {
+            if (_lineas.Count == 0)
+                return;
+
+            decimal total = Math.Round(_precioPlan, 2, MidpointRounding.AwayFromZero);
+            if (total <= 0m)
+            {
+                MessageBox.Show("El total debe ser mayor a 0.");
+                return;
+            }
+
+            PrestamoCronogramaDto? cronograma = null;
+            if (saldo > 0)
+            {
+                if (!TryObtenerCronogramaUi(out PrestamoCronogramaDto c, out string errorCronograma))
+                {
+                    MessageBox.Show(errorCronograma, "Plazos e interés", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                cronograma = c;
+                fechaVencimientoDeuda = c.Cuotas[^1].FechaVencimiento.Date;
+            }
+
+            DateTime vencimiento = fechaVencimientoDeuda?.Date ?? DateTime.Today.AddDays(30);
+            int deudaId = 0;
+            decimal saldoMostrar = saldo;
+            string extraPrestamo = string.Empty;
+
+            try
+            {
+                if (saldo > 0m)
+                {
+                    deudaId = deudaBLL.CrearDeudaConId(
+                        clienteId,
+                        concepto,
+                        saldo,
+                        vencimiento,
+                        usuario,
+                        pagoInicio,
+                        total,
+                        omitirNotificacion: cronograma != null);
+                }
+
+                if (pagoInicio > 0m)
+                {
+                    string conceptoCaja =
+                        $"Venta personalizada - {cbClientes.Text} (Cliente {clienteId}) - {concepto}";
+                    cajaBLL.RegistrarIngresoConId(conceptoCaja, pagoInicio, usuario);
+                }
+
+                if (cronograma != null && deudaId > 0)
+                {
+                    try
+                    {
+                        PersistirCedulaYTrabajoSiAplica();
+                        new PrestamoCuotasBLL().RegistrarTrasDeudaProductoCredito(
+                            deudaId,
+                            clienteId,
+                            cronograma,
+                            usuario,
+                            concepto);
+
+                        saldoMostrar = cronograma.TotalConInteres;
+                        extraPrestamo =
+                            $"\nPlazos: {cronograma.NumeroPlazos} ({cronograma.Frecuencia})" +
+                            $"\nInterés fijo: {cronograma.InteresPorcentaje:N2}% (${cronograma.InteresTotal:N2})" +
+                            $"\nTotal con interés: ${cronograma.TotalConInteres:N2}" +
+                            FormatearLineaMoraCronograma(cronograma);
+                    }
+                    catch (Exception exPrestamo)
+                    {
+                        try
+                        {
+                            deudaBLL.NotificarDeudaCreadaPostCommit(
+                                clienteId,
+                                concepto,
+                                saldo,
+                                vencimiento,
+                                deudaId,
+                                pagoInicio > 0);
+                        }
+                        catch
+                        {
+                            // No bloquear UI por el aviso.
+                        }
+
+                        MessageBox.Show(
+                            "La deuda se registró, pero falló el cronograma de plazos:\n" + exPrestamo.Message +
+                            "\n\nRevise la deuda en Gestión y complete el préstamo si hace falta.",
+                            "Plazos",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Warning);
+                    }
+                }
+                else if (saldo <= 0m && pagoInicio <= 0m)
+                {
+                    MessageBox.Show("Indique un pago de inicio o deje saldo pendiente.");
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "Error al guardar la venta personalizada: " + ex.Message,
+                    "Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+                return;
+            }
+
+            MostrarExitoYLimpiar(
+                NombrePersonalizarVenta,
+                pagoInicio,
+                saldoMostrar,
+                saldo > 0 ? vencimiento : null,
+                esProducto: true,
+                extraPrestamo);
         }
 
         private void GuardarProductoCredito(
@@ -1197,7 +1854,7 @@ namespace UI
                         $"\nPlazos: {cronograma.NumeroPlazos} ({cronograma.Frecuencia})" +
                         $"\nInterés fijo: {cronograma.InteresPorcentaje:N2}% (${cronograma.InteresTotal:N2})" +
                         $"\nTotal con interés: ${cronograma.TotalConInteres:N2}" +
-                        (cronograma.ActivarMora ? "\nMora: activa ($50/día desde día 3)" : "\nMora: desactivada");
+                            FormatearLineaMoraCronograma(cronograma);
                 }
                 catch (Exception exPrestamo)
                 {
@@ -1244,6 +1901,18 @@ namespace UI
                 extraPrestamo);
         }
 
+        private static string FormatearLineaMoraCronograma(PrestamoCronogramaDto cronograma)
+        {
+            if (!cronograma.ActivarMora)
+                return "\nMora: desactivada";
+
+            decimal diaria = cronograma.MoraDiaria > 0m
+                ? cronograma.MoraDiaria
+                : CORE.MoraFinanciamientoHelper.MoraDiariaDefault;
+
+            return $"\nMora: activa (${diaria:N2}/día desde día {CORE.MoraFinanciamientoHelper.DiasGracia})";
+        }
+
         private void MostrarExitoYLimpiar(
             string nombrePlan,
             decimal pagoInicio,
@@ -1252,12 +1921,29 @@ namespace UI
             bool esProducto = false,
             string? extraPrestamo = null)
         {
-            string resumen =
-                (esProducto
+            bool esPersonalizar = string.Equals(
+                nombrePlan, NombrePersonalizarVenta, StringComparison.OrdinalIgnoreCase);
+
+            string encabezado = esPersonalizar
+                ? "Venta personalizada registrada correctamente.\n\n"
+                : esProducto
                     ? "Producto a crédito registrado correctamente.\n\n"
-                    : "Deuda/financiamiento registrado correctamente.\n\n") +
+                    : "Deuda/financiamiento registrado correctamente.\n\n";
+
+            string pie = esPersonalizar
+                ? "\nQueda reflejado en Deudas"
+                  + (pagoInicio > 0 ? " y Caja." : ".")
+                : esProducto
+                    ? "\nQueda reflejado en Inventario, Historial de ventas" +
+                      (saldo > 0 ? ", Deudas" : string.Empty) +
+                      (pagoInicio > 0 ? " y Caja." : ".")
+                    : "\nQueda reflejado en Estado Clientes, Historial de Membresía" +
+                      (pagoInicio > 0 ? " y Caja." : ".");
+
+            string resumen =
+                encabezado +
                 $"Cliente: {cbClientes.Text}\n" +
-                $"{(esProducto ? "Tipo" : "Plan")}: {nombrePlan}\n" +
+                $"{(esProducto || esPersonalizar ? "Tipo" : "Plan")}: {nombrePlan}\n" +
                 $"Concepto: {txtConcepto.Text}\n" +
                 $"Monto: ${_precioPlan:N2}\n" +
                 $"Pago de inicio: ${pagoInicio:N2}\n" +
@@ -1266,12 +1952,7 @@ namespace UI
                     ? $"Vence deuda: {fechaVencimientoDeuda.Value:dd/MM/yyyy}\n"
                     : string.Empty) +
                 (extraPrestamo ?? string.Empty) +
-                (esProducto
-                    ? "\nQueda reflejado en Inventario, Historial de ventas" +
-                      (saldo > 0 ? ", Deudas" : string.Empty) +
-                      (pagoInicio > 0 ? " y Caja." : ".")
-                    : "\nQueda reflejado en Estado Clientes, Historial de Membresía" +
-                      (pagoInicio > 0 ? " y Caja." : "."));
+                pie;
 
             MessageBox.Show(
                 resumen,
@@ -1302,7 +1983,7 @@ namespace UI
             txtPagodeinicio.Text = "0";
             _precioPlan = 0m;
             lblSaldorestante.Text = "$0.00";
-            AplicarModoProductoCredito(false);
+            AplicarModoOperacionLineas(modoProducto: false, modoPersonalizar: false);
             CalcularSaldoRestante();
             ResetearInteresesPlazosUi();
             pnlIntereses.Enabled = false;
