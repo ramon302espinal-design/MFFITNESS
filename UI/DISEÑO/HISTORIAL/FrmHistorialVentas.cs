@@ -489,47 +489,78 @@ namespace UI.DISEÑO
                 ventaIdSeleccionada = null;
             }
 
+            // Cada fuente va sola: si ventas falla, pagos/membresía igual se muestran.
             DataTable? pagos = null;
             DataTable? ventas = null;
             DataTable? membresia = null;
+            Exception? errorVentas = null;
 
             try
             {
                 var datos = await Task.Run(() =>
                 {
-                    DataTable p = pagoBLL.ListarPagos();
-                    DataTable v = ventasBLL.ListarVentas();
-                    if (!v.Columns.Contains("FaltaCuotaTexto"))
-                        v.Columns.Add("FaltaCuotaTexto", typeof(string));
-                    foreach (DataRow row in v.Rows)
-                        row["FaltaCuotaTexto"] = ConstruirTextoFaltaCuotaVenta(row);
-                    DataTable m = historialBLL.ObtenerHistorial();
-                    return (p, v, m);
+                    DataTable? p = null;
+                    DataTable? v = null;
+                    DataTable? m = null;
+                    Exception? errV = null;
+
+                    try { p = pagoBLL.ListarPagos(); }
+                    catch { /* se reintenta en el próximo refresh */ }
+
+                    try
+                    {
+                        v = ventasBLL.ListarVentas();
+                        if (v != null)
+                        {
+                            if (!v.Columns.Contains("FaltaCuotaTexto"))
+                                v.Columns.Add("FaltaCuotaTexto", typeof(string));
+                            foreach (DataRow row in v.Rows)
+                                row["FaltaCuotaTexto"] = ConstruirTextoFaltaCuotaVenta(row);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        errV = ex;
+                        v = null;
+                    }
+
+                    try { m = historialBLL.ObtenerHistorial(); }
+                    catch { /* se reintenta en el próximo refresh */ }
+
+                    return (p, v, m, errV);
                 }).ConfigureAwait(true);
 
                 pagos = datos.p;
                 ventas = datos.v;
                 membresia = datos.m;
+                errorVentas = datos.errV;
             }
             catch
             {
-                if (!IsDisposed && IsHandleCreated && token == _cargaToken)
-                {
-                    // Deja la UI usable; el próximo evento/timer reintenta.
-                }
-
                 Interlocked.Exchange(ref _cargaEnCurso, 0);
                 return;
             }
 
             try
             {
-                if (IsDisposed || token != _cargaToken || pagos == null || ventas == null || membresia == null)
+                if (IsDisposed || token != _cargaToken)
                     return;
 
-                EnlazarHistorialPagos(pagos);
-                EnlazarVentas(ventas, filtroProductos, ventaIdSeleccionada);
-                EnlazarHistorialMembresia(membresia);
+                if (pagos != null)
+                    EnlazarHistorialPagos(pagos);
+
+                if (ventas != null)
+                {
+                    EnlazarVentas(ventas, filtroProductos, ventaIdSeleccionada);
+                }
+                else if (errorVentas != null)
+                {
+                    System.Diagnostics.Debug.WriteLine(
+                        "Historial ventas productos: " + errorVentas.Message);
+                }
+
+                if (membresia != null)
+                    EnlazarHistorialMembresia(membresia);
 
                 if (!string.IsNullOrEmpty(filtroMembresia) && txtBuscarHistMembresia != null)
                     txtBuscarHistMembresia.Text = filtroMembresia;
@@ -537,7 +568,7 @@ namespace UI.DISEÑO
                 dgvHistorial.ClearSelection();
                 if (!_ventaIdParaSeleccionar.HasValue || _seleccionVentaAplicada)
                 {
-                    if (ventaIdSeleccionada == null)
+                    if (ventaIdSeleccionada == null && ventas != null)
                     {
                         dgvVentasProductos.ClearSelection();
                         LimpiarDetalleProductosUi();

@@ -77,7 +77,7 @@ namespace DL
         public DataTable ObtenerHistorial()
         {
             // FechaVence: Membresias.FechaFin real; si no hay match, misma regla que MembresiaHelper.
-            // FechaVence: misma regla; lecturas NOLOCK + match por día (evita OR ±10 min lento).
+            // Misma regla de FechaVence que PROD ya usaba; solo NOLOCK + timeout.
             string query = @"
 SELECT
     h.ClienteId,
@@ -112,7 +112,13 @@ OUTER APPLY (
     FROM dbo.Membresias m WITH (NOLOCK)
     WHERE m.ClienteId = h.ClienteId
       AND (h.PlanId IS NULL OR m.PlanId = h.PlanId)
-      AND CAST(m.FechaInicio AS DATE) = CAST(h.Fecha AS DATE)
+      AND (
+            CAST(m.FechaInicio AS DATE) = CAST(h.Fecha AS DATE)
+         OR (
+                m.FechaInicio >= DATEADD(MINUTE, -10, h.Fecha)
+            AND m.FechaInicio <= DATEADD(MINUTE, 10, h.Fecha)
+         )
+      )
     ORDER BY m.Id DESC
 ) mem
 ORDER BY h.Fecha DESC, h.Id DESC;";
