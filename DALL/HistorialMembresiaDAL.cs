@@ -77,52 +77,47 @@ namespace DL
         public DataTable ObtenerHistorial()
         {
             // FechaVence: Membresias.FechaFin real; si no hay match, misma regla que MembresiaHelper.
+            // FechaVence: misma regla; lecturas NOLOCK + match por día (evita OR ±10 min lento).
             string query = @"
-            SELECT 
-                h.ClienteId,
-                c.Nombre AS Nombre,
-                ISNULL(c.Telefono, '') AS Telefono,
-                ISNULL(c.Direccion, '') AS Direccion,
-                ISNULL(p.Nombre, 'N/A') AS PlanNombre, 
-                h.TipoMovimiento, 
-                h.Monto, 
-                h.Fecha AS FechaPago,
-                CASE
-                    WHEN h.TipoMovimiento IN ('SALIDA', 'BAJA_VENCIDO') THEN NULL
-                    WHEN mem.FechaFin IS NOT NULL THEN CAST(mem.FechaFin AS DATE)
-                    WHEN h.PlanId IS NOT NULL OR h.TipoMovimiento IN ('PAGO', 'RENOVACION', 'ALTA_EXISTENTE', 'AJUSTE_FECHA') THEN
-                        CASE
-                            WHEN DAY(h.Fecha) BETWEEN 7 AND 19 THEN
-                                DATEFROMPARTS(
-                                    YEAR(DATEADD(MONTH, 1, h.Fecha)),
-                                    MONTH(DATEADD(MONTH, 1, h.Fecha)),
-                                    15)
-                            ELSE EOMONTH(h.Fecha, 1)
-                        END
-                    ELSE NULL
-                END AS FechaVence,
-                h.Usuario, 
-                h.Nota 
-            FROM HistorialMembresias h
-            INNER JOIN Clientes c ON c.ID = h.ClienteId
-            LEFT JOIN Planes p ON p.Id = h.PlanId
-            OUTER APPLY (
-                SELECT TOP 1 m.FechaFin
-                FROM Membresias m
-                WHERE m.ClienteId = h.ClienteId
-                  AND (h.PlanId IS NULL OR m.PlanId = h.PlanId)
-                  AND (
-                        CAST(m.FechaInicio AS DATE) = CAST(h.Fecha AS DATE)
-                     OR (
-                            m.FechaInicio >= DATEADD(MINUTE, -10, h.Fecha)
-                        AND m.FechaInicio <= DATEADD(MINUTE, 10, h.Fecha)
-                     )
-                  )
-                ORDER BY m.Id DESC
-            ) mem
-            ORDER BY h.Fecha DESC";
+SELECT
+    h.ClienteId,
+    c.Nombre AS Nombre,
+    ISNULL(c.Telefono, '') AS Telefono,
+    ISNULL(c.Direccion, '') AS Direccion,
+    ISNULL(p.Nombre, 'N/A') AS PlanNombre,
+    h.TipoMovimiento,
+    h.Monto,
+    h.Fecha AS FechaPago,
+    CASE
+        WHEN h.TipoMovimiento IN ('SALIDA', 'BAJA_VENCIDO') THEN NULL
+        WHEN mem.FechaFin IS NOT NULL THEN CAST(mem.FechaFin AS DATE)
+        WHEN h.PlanId IS NOT NULL OR h.TipoMovimiento IN ('PAGO', 'RENOVACION', 'ALTA_EXISTENTE', 'AJUSTE_FECHA') THEN
+            CASE
+                WHEN DAY(h.Fecha) BETWEEN 7 AND 19 THEN
+                    DATEFROMPARTS(
+                        YEAR(DATEADD(MONTH, 1, h.Fecha)),
+                        MONTH(DATEADD(MONTH, 1, h.Fecha)),
+                        15)
+                ELSE EOMONTH(h.Fecha, 1)
+            END
+        ELSE NULL
+    END AS FechaVence,
+    h.Usuario,
+    h.Nota
+FROM dbo.HistorialMembresias h WITH (NOLOCK)
+INNER JOIN dbo.Clientes c WITH (NOLOCK) ON c.ID = h.ClienteId
+LEFT JOIN dbo.Planes p WITH (NOLOCK) ON p.Id = h.PlanId
+OUTER APPLY (
+    SELECT TOP (1) m.FechaFin
+    FROM dbo.Membresias m WITH (NOLOCK)
+    WHERE m.ClienteId = h.ClienteId
+      AND (h.PlanId IS NULL OR m.PlanId = h.PlanId)
+      AND CAST(m.FechaInicio AS DATE) = CAST(h.Fecha AS DATE)
+    ORDER BY m.Id DESC
+) mem
+ORDER BY h.Fecha DESC, h.Id DESC;";
 
-            return db.ExecuteQuery(query);
+            return db.ExecuteQuery(query, null, 45);
         }
     }
 }

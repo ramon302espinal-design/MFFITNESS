@@ -68,6 +68,34 @@ namespace BLL
             return lista;
         }
 
+        /// <summary>
+        /// Conversación vacía para abrir un hilo nuevo (miembro con teléfono sin mensajes aún).
+        /// </summary>
+        public ChatConversacionDto? ObtenerConversacionStub(int clienteId)
+        {
+            if (clienteId <= 0)
+                return null;
+
+            chatDal.EnsureSchema();
+            DataTable dt = chatDal.ObtenerConversacionStub(clienteId);
+            if (dt.Rows.Count == 0)
+                return null;
+
+            DataRow row = dt.Rows[0];
+            string telefonoRaw = row["Telefono"]?.ToString() ?? string.Empty;
+            string telefono = MensajeAutomaticoBLL.NormalizarTelefono(telefonoRaw);
+            return new ChatConversacionDto
+            {
+                ClienteId = Convert.ToInt32(row["ClienteId"]),
+                Nombre = row["Nombre"]?.ToString() ?? "Cliente",
+                Telefono = telefonoRaw,
+                UltimoMensaje = null,
+                UltimaFecha = null,
+                NoLeidos = 0,
+                TelefonoValido = MensajeAutomaticoBLL.EsTelefonoValido(telefono)
+            };
+        }
+
         public int ContarNoLeidosTotal()
         {
             chatDal.EnsureSchema();

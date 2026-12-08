@@ -37,131 +37,152 @@ namespace DL
         //================================
         public DataTable ObtenerVentas()
         {
-            // Solo lectura: enlaza deuda/préstamo por "(Venta Id N)" para mostrar plazos
-            // como en Gestión de Deudas. No altera Ventas.Saldo ni abonos.
-            string query = @"SELECT 
-                        v.Id,
-                        v.ClienteId,
-                        ISNULL(c.Nombre, 'General') AS Cliente,
-                        ISNULL(c.Telefono, '') AS Telefono,
-                        v.Fecha,
-                        v.Total AS PrecioProducto,
-                        v.MontoPagado,
-                        v.Saldo,
-                        v.MetodoPago,
-                        CASE
-                            WHEN v.Saldo > 0 THEN 'FINANCIADO'
-                            WHEN UPPER(LTRIM(RTRIM(ISNULL(v.MetodoPago, '')))) IN (N'FINANCIADO', N'CREDITO', N'CRÉDITO')
-                                 AND ISNULL(v.MontoPagado, 0) < ISNULL(v.Total, 0) THEN 'FINANCIADO'
-                            ELSE 'CONTADO'
-                        END AS TipoOperacion,
-                        -- Pago inicial SSOT = HistorialDeudas.PAGO_INICIAL (no Ventas.MontoPagado,
-                        -- que tras abonos = Total-Saldo acumulado).
-                        ISNULL(pi.PagoInicial, 0) AS PagoInicialFinanciamiento,
-                        CASE
-                            WHEN deud.DeudaId IS NOT NULL THEN ISNULL(pi.PagoInicial, 0)
-                            ELSE ISNULL(v.MontoPagado, 0)
-                        END AS PagoInicial,
-                        ISNULL(pc.InteresTotal, 0) AS InteresTotal,
-                        ISNULL(pc.TotalConInteres, 0) AS TotalConInteres,
-                        -- Precio Total = producto + interés (pagoInicial + TotalConInteres) si hay préstamo.
-                        CASE
-                            WHEN ISNULL(pc.TotalConInteres, 0) > 0 THEN
-                                CAST(ROUND(ISNULL(pi.PagoInicial, 0) + pc.TotalConInteres, 2) AS DECIMAL(18,2))
-                            ELSE v.Total
-                        END AS PrecioTotal,
-                        CASE
-                            WHEN v.Saldo > 0 AND ISNULL(pi.PagoInicial, 0) > 0 THEN
-                                CONCAT('Financiado · Pago inicial RD$ ', FORMAT(ISNULL(pi.PagoInicial, 0), 'N2'),
-                                       ' · Saldo RD$ ', FORMAT(v.Saldo, 'N2'))
-                            WHEN v.Saldo > 0 THEN
-                                CONCAT('Financiado · Saldo RD$ ', FORMAT(v.Saldo, 'N2'))
-                            WHEN UPPER(LTRIM(RTRIM(ISNULL(v.MetodoPago, '')))) IN (N'FINANCIADO', N'CREDITO', N'CRÉDITO')
-                                 AND ISNULL(v.MontoPagado, 0) < ISNULL(v.Total, 0) THEN
-                                CONCAT('Financiado (legacy) · Pago inicial RD$ ',
-                                       FORMAT(CASE WHEN ISNULL(pi.PagoInicial, 0) > 0
-                                                   THEN pi.PagoInicial ELSE 0 END, 'N2'),
-                                       ' · Saldo RD$ ', FORMAT(v.Total - v.MontoPagado, 'N2'))
-                            ELSE v.MetodoPago
-                        END AS FormaPago,
-                        v.Usuario,
-                        ISNULL(prod.Productos, '') AS Productos,
-                        deud.DeudaId,
-                        pc.Id AS PrestamoId,
-                        pc.Frecuencia AS FrecuenciaPrestamo,
-                        pc.InteresPorcentaje,
-                        pc.NumeroPlazos,
-                        pc.CuotaBase,
-                        CASE
-                            WHEN pc.Id IS NULL THEN CAST(NULL AS NVARCHAR(10))
-                            WHEN pc.ActivarMora = 1 THEN N'Sí'
-                            ELSE N'No'
-                        END AS MoraPrestamo,
-                        prox.ProximaCuotaNumero,
-                        prox.ProximaCuotaFecha,
-                        prox.ProximaCuotaMonto,
-                        prox.FaltaEstaCuota
-                     FROM Ventas v
-                     LEFT JOIN Clientes c ON c.Id = v.ClienteId
-                     OUTER APPLY (
-                         SELECT STRING_AGG(p.Nombre, ', ') WITHIN GROUP (ORDER BY p.Nombre) AS Productos
-                         FROM DetalleVentas d
-                         INNER JOIN Productos p ON p.Id = d.ProductoId
-                         WHERE d.VentaId = v.Id
-                     ) prod
-                     OUTER APPLY (
-                         SELECT TOP (1)
-                             d.Id AS DeudaId,
-                             CAST(CASE WHEN ISNULL(d.MontoPagado, 0) < 0 THEN 0 ELSE ISNULL(d.MontoPagado, 0) END AS DECIMAL(18,2)) AS DeudaMontoPagado
-                         FROM dbo.Deudas d
-                         WHERE d.Concepto LIKE N'%(Venta Id ' + CAST(v.Id AS NVARCHAR(20)) + N')%'
-                         ORDER BY
-                             CASE WHEN d.Estado = N'ACTIVA' THEN 0 ELSE 1 END,
-                             d.Id DESC
-                     ) deud
-                     OUTER APPLY (
-                         SELECT SUM(CASE WHEN h.TipoMovimiento = N'PAGO_INICIAL'
-                                         THEN h.Monto ELSE -h.Monto END) AS PagoInicial
-                         FROM dbo.HistorialDeudas h
-                         WHERE h.DeudaId = deud.DeudaId
-                           AND h.TipoMovimiento IN (N'PAGO_INICIAL', N'REVERSO_PAGO_INICIAL')
-                     ) pi
-                     OUTER APPLY (
-                         SELECT CAST(
-                             CASE
-                                 WHEN ISNULL(deud.DeudaMontoPagado, 0) - ISNULL(pi.PagoInicial, 0) < 0 THEN 0
-                                 ELSE ISNULL(deud.DeudaMontoPagado, 0) - ISNULL(pi.PagoInicial, 0)
-                             END AS DECIMAL(18,2)) AS AbonadoACuotas
-                     ) abono
-                     LEFT JOIN dbo.PrestamosCuotas pc
-                         ON pc.DeudaId = deud.DeudaId
-                        AND pc.Estado = N'ACTIVO'
-                     OUTER APPLY (
-                         SELECT TOP (1)
-                             det.NumeroCuota AS ProximaCuotaNumero,
-                             det.FechaVencimiento AS ProximaCuotaFecha,
-                             det.Total AS ProximaCuotaMonto,
-                             CAST(
-                                 det.Total - CASE
-                                     WHEN abono.AbonadoACuotas <= prev.SumaAnteriores THEN 0
-                                     WHEN abono.AbonadoACuotas >= prev.SumaAnteriores + det.Total THEN det.Total
-                                     ELSE abono.AbonadoACuotas - prev.SumaAnteriores
-                                 END
-                             AS DECIMAL(18,2)) AS FaltaEstaCuota
-                         FROM dbo.PrestamoDetalleCuotas det
-                         CROSS APPLY (
-                             SELECT CAST(ISNULL(SUM(ant.Total), 0) AS DECIMAL(18,2)) AS SumaAnteriores
-                             FROM dbo.PrestamoDetalleCuotas ant
-                             WHERE ant.PrestamoId = det.PrestamoId
-                               AND ant.NumeroCuota < det.NumeroCuota
-                         ) prev
-                         WHERE det.PrestamoId = pc.Id
-                           AND abono.AbonadoACuotas < (prev.SumaAnteriores + det.Total)
-                         ORDER BY det.NumeroCuota ASC
-                     ) prox
-                     ORDER BY v.Fecha DESC";
+            // Solo lectura: mismas columnas/reglas que antes.
+            // Deuda se resuelve UNA vez (CTE) en vez de LIKE correlacionado por cada venta
+            // (eso congelaba Historial de Pagos con muchas ventas/deudas).
+            string query = @"
+;WITH DeudasVenta AS (
+    SELECT
+        TRY_CONVERT(INT, SUBSTRING(
+            d.Concepto,
+            PATINDEX(N'%(Venta Id [0-9]%', d.Concepto) + 10,
+            CHARINDEX(N')', d.Concepto, PATINDEX(N'%(Venta Id [0-9]%', d.Concepto))
+                - PATINDEX(N'%(Venta Id [0-9]%', d.Concepto) - 10
+        )) AS VentaId,
+        d.Id AS DeudaId,
+        CAST(CASE WHEN ISNULL(d.MontoPagado, 0) < 0 THEN 0 ELSE ISNULL(d.MontoPagado, 0) END AS DECIMAL(18,2)) AS DeudaMontoPagado,
+        ROW_NUMBER() OVER (
+            PARTITION BY TRY_CONVERT(INT, SUBSTRING(
+                d.Concepto,
+                PATINDEX(N'%(Venta Id [0-9]%', d.Concepto) + 10,
+                CHARINDEX(N')', d.Concepto, PATINDEX(N'%(Venta Id [0-9]%', d.Concepto))
+                    - PATINDEX(N'%(Venta Id [0-9]%', d.Concepto) - 10
+            ))
+            ORDER BY
+                CASE WHEN d.Estado = N'ACTIVA' THEN 0 ELSE 1 END,
+                d.Id DESC
+        ) AS Rn
+    FROM dbo.Deudas d WITH (NOLOCK)
+    WHERE d.Concepto LIKE N'%(Venta Id %)%'
+      AND PATINDEX(N'%(Venta Id [0-9]%', d.Concepto) > 0
+),
+PagoInicialPorDeuda AS (
+    SELECT
+        h.DeudaId,
+        SUM(CASE WHEN h.TipoMovimiento = N'PAGO_INICIAL' THEN h.Monto ELSE -h.Monto END) AS PagoInicial
+    FROM dbo.HistorialDeudas h WITH (NOLOCK)
+    WHERE h.TipoMovimiento IN (N'PAGO_INICIAL', N'REVERSO_PAGO_INICIAL')
+      AND h.DeudaId IN (SELECT DeudaId FROM DeudasVenta WHERE Rn = 1)
+    GROUP BY h.DeudaId
+)
+SELECT
+    v.Id,
+    v.ClienteId,
+    ISNULL(c.Nombre, 'General') AS Cliente,
+    ISNULL(c.Telefono, '') AS Telefono,
+    v.Fecha,
+    v.Total AS PrecioProducto,
+    v.MontoPagado,
+    v.Saldo,
+    v.MetodoPago,
+    CASE
+        WHEN v.Saldo > 0 THEN 'FINANCIADO'
+        WHEN UPPER(LTRIM(RTRIM(ISNULL(v.MetodoPago, '')))) IN (N'FINANCIADO', N'CREDITO', N'CRÉDITO')
+             AND ISNULL(v.MontoPagado, 0) < ISNULL(v.Total, 0) THEN 'FINANCIADO'
+        ELSE 'CONTADO'
+    END AS TipoOperacion,
+    ISNULL(pi.PagoInicial, 0) AS PagoInicialFinanciamiento,
+    CASE
+        WHEN deud.DeudaId IS NOT NULL THEN ISNULL(pi.PagoInicial, 0)
+        ELSE ISNULL(v.MontoPagado, 0)
+    END AS PagoInicial,
+    ISNULL(pc.InteresTotal, 0) AS InteresTotal,
+    ISNULL(pc.TotalConInteres, 0) AS TotalConInteres,
+    CASE
+        WHEN ISNULL(pc.TotalConInteres, 0) > 0 THEN
+            CAST(ROUND(ISNULL(pi.PagoInicial, 0) + pc.TotalConInteres, 2) AS DECIMAL(18,2))
+        ELSE v.Total
+    END AS PrecioTotal,
+    CASE
+        WHEN v.Saldo > 0 AND ISNULL(pi.PagoInicial, 0) > 0 THEN
+            CONCAT('Financiado · Pago inicial RD$ ', FORMAT(ISNULL(pi.PagoInicial, 0), 'N2'),
+                   ' · Saldo RD$ ', FORMAT(v.Saldo, 'N2'))
+        WHEN v.Saldo > 0 THEN
+            CONCAT('Financiado · Saldo RD$ ', FORMAT(v.Saldo, 'N2'))
+        WHEN UPPER(LTRIM(RTRIM(ISNULL(v.MetodoPago, '')))) IN (N'FINANCIADO', N'CREDITO', N'CRÉDITO')
+             AND ISNULL(v.MontoPagado, 0) < ISNULL(v.Total, 0) THEN
+            CONCAT('Financiado (legacy) · Pago inicial RD$ ',
+                   FORMAT(CASE WHEN ISNULL(pi.PagoInicial, 0) > 0
+                               THEN pi.PagoInicial ELSE 0 END, 'N2'),
+                   ' · Saldo RD$ ', FORMAT(v.Total - v.MontoPagado, 'N2'))
+        ELSE v.MetodoPago
+    END AS FormaPago,
+    v.Usuario,
+    ISNULL(prod.Productos, '') AS Productos,
+    deud.DeudaId,
+    pc.Id AS PrestamoId,
+    pc.Frecuencia AS FrecuenciaPrestamo,
+    pc.InteresPorcentaje,
+    pc.NumeroPlazos,
+    pc.CuotaBase,
+    CASE
+        WHEN pc.Id IS NULL THEN CAST(NULL AS NVARCHAR(10))
+        WHEN pc.ActivarMora = 1 THEN N'Sí'
+        ELSE N'No'
+    END AS MoraPrestamo,
+    prox.ProximaCuotaNumero,
+    prox.ProximaCuotaFecha,
+    prox.ProximaCuotaMonto,
+    prox.FaltaEstaCuota
+FROM dbo.Ventas v WITH (NOLOCK)
+LEFT JOIN dbo.Clientes c WITH (NOLOCK) ON c.Id = v.ClienteId
+OUTER APPLY (
+    SELECT STRING_AGG(p.Nombre, ', ') WITHIN GROUP (ORDER BY p.Nombre) AS Productos
+    FROM dbo.DetalleVentas d WITH (NOLOCK)
+    INNER JOIN dbo.Productos p WITH (NOLOCK) ON p.Id = d.ProductoId
+    WHERE d.VentaId = v.Id
+) prod
+LEFT JOIN DeudasVenta deud
+    ON deud.VentaId = v.Id
+   AND deud.Rn = 1
+LEFT JOIN PagoInicialPorDeuda pi
+    ON pi.DeudaId = deud.DeudaId
+OUTER APPLY (
+    SELECT CAST(
+        CASE
+            WHEN ISNULL(deud.DeudaMontoPagado, 0) - ISNULL(pi.PagoInicial, 0) < 0 THEN 0
+            ELSE ISNULL(deud.DeudaMontoPagado, 0) - ISNULL(pi.PagoInicial, 0)
+        END AS DECIMAL(18,2)) AS AbonadoACuotas
+) abono
+LEFT JOIN dbo.PrestamosCuotas pc WITH (NOLOCK)
+    ON pc.DeudaId = deud.DeudaId
+   AND pc.Estado = N'ACTIVO'
+OUTER APPLY (
+    SELECT TOP (1)
+        det.NumeroCuota AS ProximaCuotaNumero,
+        det.FechaVencimiento AS ProximaCuotaFecha,
+        det.Total AS ProximaCuotaMonto,
+        CAST(
+            det.Total - CASE
+                WHEN abono.AbonadoACuotas <= prev.SumaAnteriores THEN 0
+                WHEN abono.AbonadoACuotas >= prev.SumaAnteriores + det.Total THEN det.Total
+                ELSE abono.AbonadoACuotas - prev.SumaAnteriores
+            END
+        AS DECIMAL(18,2)) AS FaltaEstaCuota
+    FROM dbo.PrestamoDetalleCuotas det WITH (NOLOCK)
+    CROSS APPLY (
+        SELECT CAST(ISNULL(SUM(ant.Total), 0) AS DECIMAL(18,2)) AS SumaAnteriores
+        FROM dbo.PrestamoDetalleCuotas ant WITH (NOLOCK)
+        WHERE ant.PrestamoId = det.PrestamoId
+          AND ant.NumeroCuota < det.NumeroCuota
+    ) prev
+    WHERE det.PrestamoId = pc.Id
+      AND abono.AbonadoACuotas < (prev.SumaAnteriores + det.Total)
+    ORDER BY det.NumeroCuota ASC
+) prox
+ORDER BY v.Fecha DESC;";
 
-            return db.ExecuteQuery(query);
+            return db.ExecuteQuery(query, null, 60);
         }
 
 

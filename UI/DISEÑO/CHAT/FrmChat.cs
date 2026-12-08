@@ -205,12 +205,46 @@ namespace UI.DISEÑO.CHAT
 
             SeleccionarCliente(clienteId);
 
-            if (lstConversaciones.SelectedIndex < 0)
+            if (lstConversaciones.SelectedIndex >= 0)
+                return;
+
+            // Hilo nuevo: miembro con teléfono pero sin historial todavía (lista solo muestra actividad).
+            ChatConversacionDto? stub = null;
+            try
+            {
+                stub = await Task.Run(() => _chatBll.ObtenerConversacionStub(clienteId)).ConfigureAwait(true);
+            }
+            catch
+            {
+                stub = null;
+            }
+
+            if (IsDisposed)
+                return;
+
+            if (stub == null)
             {
                 MessageBox.Show(this,
                     "Ese miembro no aparece en chat. Verifique que tenga teléfono registrado en Clientes.",
                     "WhatsApp", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
             }
+
+            _conversaciones.Insert(0, stub);
+            _suprimirSeleccion = true;
+            try
+            {
+                lstConversaciones.Items.Insert(0, stub);
+                lstConversaciones.SelectedIndex = 0;
+            }
+            finally
+            {
+                _suprimirSeleccion = false;
+            }
+
+            // SelectedIndexChanged puede no disparar si ya estaba -1→0 con suppress; forzar carga.
+            if (_clienteSeleccionadoId != clienteId)
+                lstConversaciones_SelectedIndexChanged(lstConversaciones, EventArgs.Empty);
         }
 
         private void FrmChat_Activated(object? sender, EventArgs e)
@@ -526,6 +560,10 @@ namespace UI.DISEÑO.CHAT
         private async Task RefrescarEstadosEntregaAsync()
         {
             if (_clienteSeleccionadoId is not int clienteId || clienteId <= 0 || _enviando)
+                return;
+
+            // Sin burbujas aún: no martillar ListarMensajes desde el timer de 8s.
+            if (_burbujasClienteId != clienteId || _burbujas.Count == 0)
                 return;
 
             int huella;

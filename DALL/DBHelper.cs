@@ -22,12 +22,16 @@ namespace DL
             return new SqlConnection(_connectionString);
         }
 
-        public DataTable ExecuteQuery(string query, SqlParameter[]? parameters = null)
+        public DataTable ExecuteQuery(string query, SqlParameter[]? parameters = null) =>
+            ExecuteQuery(query, parameters, commandTimeoutSeconds: 30);
+
+        public DataTable ExecuteQuery(string query, SqlParameter[]? parameters, int commandTimeoutSeconds)
         {
             SchemaVersionDAL.EnsureBaseline(this);
 
             using SqlConnection conn = CreateConnection();
             using SqlCommand cmd = new SqlCommand(query, conn);
+            cmd.CommandTimeout = Math.Max(1, commandTimeoutSeconds);
 
             if (parameters != null)
                 cmd.Parameters.AddRange(parameters);
@@ -41,12 +45,16 @@ namespace DL
             return dt;
         }
 
-        public int ExecuteNonQuery(string query, SqlParameter[]? parameters = null)
+        public int ExecuteNonQuery(string query, SqlParameter[]? parameters = null) =>
+            ExecuteNonQuery(query, parameters, commandTimeoutSeconds: 30);
+
+        public int ExecuteNonQuery(string query, SqlParameter[]? parameters, int commandTimeoutSeconds)
         {
             SchemaVersionDAL.EnsureBaseline(this);
 
             using SqlConnection conn = CreateConnection();
             using SqlCommand cmd = new SqlCommand(query, conn);
+            cmd.CommandTimeout = Math.Max(1, commandTimeoutSeconds);
 
             if (parameters != null)
                 cmd.Parameters.AddRange(parameters);
@@ -55,12 +63,16 @@ namespace DL
             return cmd.ExecuteNonQuery();
         }
 
-        public object? ExecuteScalar(string query, SqlParameter[]? parameters = null)
+        public object? ExecuteScalar(string query, SqlParameter[]? parameters = null) =>
+            ExecuteScalar(query, parameters, commandTimeoutSeconds: 30);
+
+        public object? ExecuteScalar(string query, SqlParameter[]? parameters, int commandTimeoutSeconds)
         {
             SchemaVersionDAL.EnsureBaseline(this);
 
             using SqlConnection conn = CreateConnection();
             using SqlCommand cmd = new SqlCommand(query, conn);
+            cmd.CommandTimeout = Math.Max(1, commandTimeoutSeconds);
 
             if (parameters != null)
                 cmd.Parameters.AddRange(parameters);

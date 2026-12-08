@@ -115,8 +115,51 @@ namespace UI.DISEÑO
             AppEventos.OnProgramacionActivada += OnProgramacionActivadaEstado;
 
             ActualizarTextoBotonCalendario();
+            AplicarRestriccionTarjetasAzulesCaja();
             CargarEstado();
             timerActualizacion.Start();
+        }
+
+        /// <summary>
+        /// caja1/caja2/caja3: oculta KPIs monetarios azules (abajo + panel derecho).
+        /// No toca cálculos ni el resto de la UI (botones, grid, estados negros).
+        /// </summary>
+        private void AplicarRestriccionTarjetasAzulesCaja()
+        {
+            string usuario = (Sesion.Usuario ?? string.Empty).Trim();
+            if (usuario.Length == 0)
+                return;
+
+            bool esCajaRestringida =
+                usuario.Equals("caja1", StringComparison.OrdinalIgnoreCase) ||
+                usuario.Equals("caja2", StringComparison.OrdinalIgnoreCase) ||
+                usuario.Equals("caja3", StringComparison.OrdinalIgnoreCase);
+
+            if (!esCajaRestringida)
+                return;
+
+            // Tarjetas inferiores: MENSUALIDAD, 3x, ABDOMEN PLANO, PREMIUM, PRO
+            panel2.Visible = false;
+            panel4.Visible = false;
+            panel5.Visible = false;
+            panel1.Visible = false;
+            panel3.Visible = false;
+
+            // Colapsar columnas ocultas; dejar la lista negra de estados a la derecha
+            if (tlpKpis.ColumnStyles.Count >= 6)
+            {
+                tlpKpis.ColumnStyles[0] = new ColumnStyle(SizeType.Percent, 100F);
+                tlpKpis.ColumnStyles[1] = new ColumnStyle(SizeType.Absolute, 0F);
+                tlpKpis.ColumnStyles[2] = new ColumnStyle(SizeType.Absolute, 0F);
+                tlpKpis.ColumnStyles[3] = new ColumnStyle(SizeType.Absolute, 0F);
+                tlpKpis.ColumnStyles[4] = new ColumnStyle(SizeType.Absolute, 0F);
+                tlpKpis.ColumnStyles[5] = new ColumnStyle(SizeType.Absolute, 320F);
+            }
+
+            // Panel derecho: TOTAL / MENSUAL ACTIVOS / QUINCENAL ACTIVOS
+            panel7.Visible = false;
+            pnlMensualidad.Visible = false;
+            pnlQuincena.Visible = false;
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)
@@ -1174,28 +1217,29 @@ namespace UI.DISEÑO
         // ===============================
         private void btnDescargarPDF_Click(object? sender, EventArgs e)
         {
-            string categoria = cmbEstaCategoria?.SelectedItem?.ToString()?.Trim() ?? "TODOS";
-            if (string.IsNullOrWhiteSpace(categoria))
-                categoria = "TODOS";
+            string categoriaForm = cmbEstaCategoria?.SelectedItem?.ToString()?.Trim() ?? "TODOS";
+            if (string.IsNullOrWhiteSpace(categoriaForm))
+                categoriaForm = "TODOS";
 
-            // El reporte mensual histórico se conserva solo en TODOS.
-            // Cualquier otro filtro descarga el listado actual de esa categoría.
-            if (!string.Equals(categoria, "TODOS", StringComparison.OrdinalIgnoreCase))
-            {
-                DescargarPdfCategoriaActual(categoria);
-                return;
-            }
-
-            var periodo = SeleccionPeriodoEstadoDialog.Mostrar(this);
+            // Diálogo unificado: categorías del CMB + HOY + POR AÑOS (meses históricos).
+            var periodo = SeleccionPeriodoEstadoDialog.Mostrar(this, categoriaForm);
             if (periodo == null)
                 return;
 
             try
             {
+                if (periodo.Tipo == SeleccionPeriodoEstadoDialog.TipoOpcion.Categoria)
+                {
+                    string cat = string.IsNullOrWhiteSpace(periodo.Categoria) ? "TODOS" : periodo.Categoria.Trim();
+                    DescargarPdfCategoriaActual(cat);
+                    return;
+                }
+
                 DataTable detalle;
                 DataTable resumen;
-                string etiqueta = periodo.Etiqueta;
+                string etiqueta = periodo.Etiqueta.Trim();
                 string? nota = null;
+                string slug;
 
                 if (periodo.EsHoy)
                 {
@@ -1204,14 +1248,17 @@ namespace UI.DISEÑO
                     resumen = estadoBLL.ObtenerResumenDesdeDetalle(detalle);
                     etiqueta = "HOY · TODOS";
                     nota = "Tipo: listado actual de todos los miembros (activos, vencidos, desactivados y congelados).";
+                    slug = "Todos";
                 }
                 else
                 {
+                    // Mes bajo POR AÑOS → mismo reporte histórico mensual de siempre.
                     detalle = estadoBLL.ObtenerDetalleMembresiasPorMes(periodo.Anio, periodo.Mes);
                     resumen = estadoBLL.ObtenerResumenPlanesPorMes(periodo.Anio, periodo.Mes);
+                    slug = $"{periodo.Anio}{periodo.Mes:00}";
                 }
 
-                GuardarPdfEstado(detalle, resumen, etiqueta, periodo.EsHoy, nota, periodo.EsHoy ? "Todos" : $"{periodo.Anio}{periodo.Mes:00}");
+                GuardarPdfEstado(detalle, resumen, etiqueta, periodo.EsHoy, nota, slug);
             }
             catch (Exception ex)
             {

@@ -2,6 +2,8 @@ using BLL;
 using System;
 using System.Data;
 using System.Drawing;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using UI.Helpers;
 using UI.Theme;
@@ -23,6 +25,10 @@ namespace UI.DISEÑO
         private readonly HistorialMembresiaBLL historialBLL = new HistorialMembresiaBLL();
         private readonly BindingSource _bsHistorialMembresia = new BindingSource();
         private readonly BindingSource _bsVentasProductos = new BindingSource();
+
+        private int _cargaToken;
+        private int _cargaEnCurso;
+        private System.Windows.Forms.Timer? _timerRefreshCoalesce;
 
         public FrmHistorialVentas(Form frm)
         {
@@ -47,18 +53,36 @@ namespace UI.DISEÑO
                 _ventaIdParaSeleccionar = ventaId;
         }
 
+        /// <summary>
+        /// Eventos de pago/deuda: no recarga en el hilo UI; fusiona ráfagas y carga en background.
+        /// </summary>
         private void ActualizarHistorial()
         {
+            if (IsDisposed || !IsHandleCreated)
+                return;
+
             if (InvokeRequired)
             {
-                Invoke(new Action(ActualizarHistorial));
+                BeginInvoke(new Action(ActualizarHistorial));
                 return;
             }
 
-            CargarHistorialPagos();
-            CargarHistorialMembresia();
-            // Ventas de producto (incl. despacho saldo a favor / VentaSinCaja → OnPagoRegistrado).
-            CargarVentas();
+            ProgramarRefreshHistorial();
+        }
+
+        private void ProgramarRefreshHistorial()
+        {
+            if (_timerRefreshCoalesce == null || IsDisposed)
+                return;
+
+            _timerRefreshCoalesce.Stop();
+            _timerRefreshCoalesce.Start();
+        }
+
+        private void TimerRefreshCoalesce_Tick(object? sender, EventArgs e)
+        {
+            _timerRefreshCoalesce?.Stop();
+            _ = RecargarHistorialCompletoAsync();
         }
 
         public FrmHistorialVentas()
@@ -68,14 +92,14 @@ namespace UI.DISEÑO
             ModuloNavBar.Wire(panelNav, this, ModuloNavBar.ModuloHistorial);
         }
 
-        private void CargarHistorialMembresia()
+        private void EnlazarHistorialMembresia(DataTable tabla)
         {
             string filtroActual = txtBuscarHistMembresia?.Text?.Trim() ?? string.Empty;
 
             dgvHistorialMembresia.DataBindingComplete -= DgvHistorialMembresia_DespuesDeEnlazar;
 
             dgvHistorialMembresia.Columns.Clear();
-            _bsHistorialMembresia.DataSource = historialBLL.ObtenerHistorial();
+            _bsHistorialMembresia.DataSource = tabla;
             dgvHistorialMembresia.DataSource = _bsHistorialMembresia;
 
             if (!string.IsNullOrEmpty(filtroActual) && txtBuscarHistMembresia != null)
@@ -87,6 +111,11 @@ namespace UI.DISEÑO
                 dgvHistorialMembresia.DataBindingComplete += DgvHistorialMembresia_DespuesDeEnlazar;
             else if (dgvHistorialMembresia.Columns.Count > 0)
                 ConfigurarColumnasHistorialMembresia(dgvHistorialMembresia);
+        }
+
+        private void CargarHistorialMembresia()
+        {
+            EnlazarHistorialMembresia(historialBLL.ObtenerHistorial());
         }
 
         private void txtBuscarHistMembresia_TextChanged(object? sender, EventArgs e)
@@ -414,15 +443,116 @@ namespace UI.DISEÑO
 
         private void FrmHistorialVentas_Load(object sender, EventArgs e)
         {
+            if (ThemeHost.IsDesignTime())
+                return;
+
+            CORE.AppEventos.OnPagoRegistrado -= ActualizarHistorial;
+            CORE.AppEventos.OnDeudaModificada -= ActualizarHistorial;
             CORE.AppEventos.OnPagoRegistrado += ActualizarHistorial;
             CORE.AppEventos.OnDeudaModificada += ActualizarHistorial;
-            CargarHistorialPagos();
-            CargarVentas();
-            CargarHistorialMembresia();
 
-            dgvHistorial.ClearSelection();
-            dgvVentasProductos.ClearSelection();
-            dgvDetalleProductos.ClearSelection();
+            _timerRefreshCoalesce = new System.Windows.Forms.Timer { Interval = 280 };
+            _timerRefreshCoalesce.Tick += TimerRefreshCoalesce_Tick;
+
+            _ = RecargarHistorialCompletoAsync();
+        }
+
+        /// <summary>
+        /// Lee las 3 fuentes fuera de la UI y enlaza al volver. Token descarta cargas viejas.
+        /// </summary>
+        private async Task RecargarHistorialCompletoAsync()
+        {
+            if (IsDisposed)
+                return;
+
+            if (Interlocked.CompareExchange(ref _cargaEnCurso, 1, 0) != 0)
+            {
+                // Si ya hay una carga, programa otra al terminar (vía timer).
+                ProgramarRefreshHistorial();
+                return;
+            }
+
+            int token = Interlocked.Increment(ref _cargaToken);
+            string filtroMembresia = txtBuscarHistMembresia?.Text?.Trim() ?? string.Empty;
+            string filtroProductos = txtBuscarProductos?.Text?.Trim() ?? string.Empty;
+            int? ventaIdSeleccionada = null;
+            try
+            {
+                if (dgvVentasProductos.CurrentRow?.Cells["Id"]?.Value != null
+                    && dgvVentasProductos.CurrentRow.Cells["Id"].Value != DBNull.Value)
+                {
+                    ventaIdSeleccionada = Convert.ToInt32(dgvVentasProductos.CurrentRow.Cells["Id"].Value);
+                }
+            }
+            catch
+            {
+                ventaIdSeleccionada = null;
+            }
+
+            DataTable? pagos = null;
+            DataTable? ventas = null;
+            DataTable? membresia = null;
+
+            try
+            {
+                var datos = await Task.Run(() =>
+                {
+                    DataTable p = pagoBLL.ListarPagos();
+                    DataTable v = ventasBLL.ListarVentas();
+                    if (!v.Columns.Contains("FaltaCuotaTexto"))
+                        v.Columns.Add("FaltaCuotaTexto", typeof(string));
+                    foreach (DataRow row in v.Rows)
+                        row["FaltaCuotaTexto"] = ConstruirTextoFaltaCuotaVenta(row);
+                    DataTable m = historialBLL.ObtenerHistorial();
+                    return (p, v, m);
+                }).ConfigureAwait(true);
+
+                pagos = datos.p;
+                ventas = datos.v;
+                membresia = datos.m;
+            }
+            catch
+            {
+                if (!IsDisposed && IsHandleCreated && token == _cargaToken)
+                {
+                    // Deja la UI usable; el próximo evento/timer reintenta.
+                }
+
+                Interlocked.Exchange(ref _cargaEnCurso, 0);
+                return;
+            }
+
+            try
+            {
+                if (IsDisposed || token != _cargaToken || pagos == null || ventas == null || membresia == null)
+                    return;
+
+                EnlazarHistorialPagos(pagos);
+                EnlazarVentas(ventas, filtroProductos, ventaIdSeleccionada);
+                EnlazarHistorialMembresia(membresia);
+
+                if (!string.IsNullOrEmpty(filtroMembresia) && txtBuscarHistMembresia != null)
+                    txtBuscarHistMembresia.Text = filtroMembresia;
+
+                dgvHistorial.ClearSelection();
+                if (!_ventaIdParaSeleccionar.HasValue || _seleccionVentaAplicada)
+                {
+                    if (ventaIdSeleccionada == null)
+                    {
+                        dgvVentasProductos.ClearSelection();
+                        LimpiarDetalleProductosUi();
+                    }
+                }
+
+                if (_clienteIdParaSeleccionar.HasValue && !_seleccionClienteAplicada)
+                    AplicarSeleccionClientePendiente();
+                if (_ventaIdParaSeleccionar.HasValue && !_seleccionVentaAplicada)
+                    AplicarSeleccionVentaPendiente();
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _cargaEnCurso, 0);
+            }
         }
 
         private bool SeleccionarUltimaAccionCliente(int clienteId, string? nombreCliente = null)
@@ -550,7 +680,12 @@ namespace UI.DISEÑO
 
         public void CargarHistorialPagos()
         {
-            dgvHistorial.DataSource = pagoBLL.ListarPagos();
+            EnlazarHistorialPagos(pagoBLL.ListarPagos());
+        }
+
+        private void EnlazarHistorialPagos(DataTable tabla)
+        {
+            dgvHistorial.DataSource = tabla;
             var grid = dgvHistorial;
             grid.EnableHeadersVisualStyles = false;
 
@@ -586,6 +721,11 @@ namespace UI.DISEÑO
             foreach (DataRow row in dt.Rows)
                 row["FaltaCuotaTexto"] = ConstruirTextoFaltaCuotaVenta(row);
 
+            EnlazarVentas(dt, filtroActual, ventaIdSeleccionada);
+        }
+
+        private void EnlazarVentas(DataTable dt, string filtroActual, int? ventaIdSeleccionada)
+        {
             _bsVentasProductos.DataSource = dt;
             dgvVentasProductos.DataSource = _bsVentasProductos;
 
@@ -601,7 +741,7 @@ namespace UI.DISEÑO
             {
                 // Selección y detalle restaurados tras refresh (pago/deuda).
             }
-            else
+            else if (!_ventaIdParaSeleccionar.HasValue || _seleccionVentaAplicada)
             {
                 dgvVentasProductos.ClearSelection();
                 LimpiarDetalleProductosUi();
@@ -894,6 +1034,16 @@ namespace UI.DISEÑO
         {
             CORE.AppEventos.OnPagoRegistrado -= ActualizarHistorial;
             CORE.AppEventos.OnDeudaModificada -= ActualizarHistorial;
+
+            if (_timerRefreshCoalesce != null)
+            {
+                _timerRefreshCoalesce.Stop();
+                _timerRefreshCoalesce.Tick -= TimerRefreshCoalesce_Tick;
+                _timerRefreshCoalesce.Dispose();
+                _timerRefreshCoalesce = null;
+            }
+
+            Interlocked.Increment(ref _cargaToken);
         }
     }
 }

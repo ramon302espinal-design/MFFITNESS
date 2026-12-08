@@ -11,20 +11,20 @@ namespace DL
         public DataTable ObtenerPagos()
         {
             string query = @"
-        SELECT 
-            p.Id, 
-            c.Nombre AS Cliente, 
-            p.FechaPago, 
-            p.FechaVencimiento, 
-            p.Monto, 
-            p.MetodoPago, 
-            p.Concepto, 
-            p.Usuario 
-        FROM Pagos p 
-        INNER JOIN Clientes c ON c.Id = p.ClienteId 
-        ORDER BY p.FechaPago DESC";
+SELECT
+    p.Id,
+    c.Nombre AS Cliente,
+    p.FechaPago,
+    p.FechaVencimiento,
+    p.Monto,
+    p.MetodoPago,
+    p.Concepto,
+    p.Usuario
+FROM dbo.Pagos p WITH (NOLOCK)
+INNER JOIN dbo.Clientes c WITH (NOLOCK) ON c.Id = p.ClienteId
+ORDER BY p.FechaPago DESC, p.Id DESC;";
 
-            return db.ExecuteQuery(query);
+            return db.ExecuteQuery(query, null, 45);
         }
 
         public int RegistrarPagoConId(
