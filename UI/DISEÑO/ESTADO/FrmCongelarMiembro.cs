@@ -41,10 +41,8 @@ namespace UI.DISEÑO
             if (_congelacion == null)
             {
                 DateTime hoy = CongelacionHelper.HoyPc();
-                int ancla = CongelacionHelper.CalcularDiaAncla(hoy);
-                DateTime desde = CongelacionHelper.CalcularFechaReactivacionDesde(ancla, hoy);
                 lblInfo.Text =
-                    $"Hoy: {hoy:dd/MM/yyyy}. Podrá volver a entrar desde el día {ancla} ({desde:dd/MM/yyyy}).\n" +
+                    $"Hoy: {hoy:dd/MM/yyyy}. Se puede congelar y reactivar en cualquier momento.\n" +
                     "Si el plan es de 15, al reactivar vence el 15 de ese mismo mes.";
                 txtMotivo.ReadOnly = false;
                 txtMotivo.Text = "";
@@ -53,13 +51,9 @@ namespace UI.DISEÑO
             }
             else
             {
-                int diaAncla = _congelacion.FechaCongelacion.Day > 0
-                    ? _congelacion.FechaCongelacion.Day
-                    : _congelacion.DiaAncla;
-                DateTime desde = CongelacionHelper.CalcularFechaReactivacionDesde(diaAncla);
                 lblInfo.Text =
                     $"Congelado el {_congelacion.FechaCongelacion:dd/MM/yyyy}. " +
-                    $"Puede volver a entrar desde el día {diaAncla} ({desde:dd/MM/yyyy}).\n" +
+                    "Se puede reactivar ahora, sin esperar al día de congelación.\n" +
                     "Si el plan es de 15 y ya pasó la fecha original, al activar vence el 15 de este mes.";
                 txtMotivo.ReadOnly = true;
                 txtMotivo.Text = _congelacion.Motivo;
@@ -89,11 +83,10 @@ namespace UI.DISEÑO
                     }
 
                     CongelacionDTO cong = _membresiaBLL.CongelarMiembro(_clienteId, motivo, usuario);
-                    DateTime desde = CongelacionHelper.CalcularFechaReactivacionDesde(cong.DiaAncla);
 
                     MessageBox.Show(
                         $"{_nombreCliente} quedó CONGELADO.\n" +
-                        $"Puede volver a entrar desde el día {cong.DiaAncla} ({desde:dd/MM/yyyy}).\n" +
+                        "Puede reactivarse en cualquier momento.\n" +
                         "Se intentará avisar por WhatsApp.",
                         "Congelar",
                         MessageBoxButtons.OK,
@@ -103,7 +96,7 @@ namespace UI.DISEÑO
                     string motivoWa = cong.Motivo ?? motivo;
                     DateTime fechaCong = cong.FechaCongelacion;
                     int ancla = cong.DiaAncla;
-                    DateTime fechaDesde = desde;
+                    DateTime fechaDesde = fechaCong;
                     int diasRest = cong.DiasRestantes;
                     DateTime finOrig = cong.FechaFinOriginal ?? cong.FechaCongelacion;
                     System.Threading.Tasks.Task.Run(() =>

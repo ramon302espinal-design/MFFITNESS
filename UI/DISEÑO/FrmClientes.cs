@@ -637,8 +637,8 @@ namespace UI.DISEÑO
 
             var confirmar = MessageBox.Show(
                 $"¿Eliminar a \"{nombre}\" (#{clienteId}) de la aplicación?\n\n" +
-                "Solo se permite si está DESACTIVADO o VENCIDO y sin deudas pendientes.\n" +
-                "Esta acción no se puede deshacer.",
+                "Se permite si está DESACTIVADO o VENCIDO, o si es SOLO CLIENTE, y no tiene deudas pendientes.\n" +
+                "Se borra de la base de datos y no se puede deshacer.",
                 "Eliminar de la app",
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Warning,

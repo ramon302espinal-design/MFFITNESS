@@ -69,6 +69,18 @@ namespace BLL
                 || ficha.LesionCuello || ficha.LesionTobillo || ficha.LesionCadera
                 || ficha.LesionOtro;
 
+            if (!ficha.NingunaLesion && !algunaLesion)
+            {
+                mensaje = "Lesiones: marque al menos una lesión o 'Ninguno'.";
+                return false;
+            }
+
+            if (ficha.NingunaLesion && algunaLesion)
+            {
+                mensaje = "Lesiones: si marca 'Ninguno', no puede marcar otras lesiones.";
+                return false;
+            }
+
             if (algunaLesion && string.IsNullOrWhiteSpace(ficha.LesionDescripcion))
             {
                 mensaje = "Lesiones: indique una descripción breve de la lesión.";
@@ -149,11 +161,22 @@ namespace BLL
             }
 
             string exp = ficha.ExperienciaNivel.Trim();
-            if (exp is not ("Nunca" or "Menos6Meses" or "1Ano" or "2Anos" or "Mas5Anos"))
+            if (exp is not ("Nunca" or "Menos6Meses" or "1Ano" or "2Anos" or "Mas5Anos" or "Otra"))
             {
                 mensaje = "Experiencia: opción inválida.";
                 return false;
             }
+
+            if (exp == "Otra" && string.IsNullOrWhiteSpace(ficha.ExperienciaOtraDetalle))
+            {
+                mensaje = "Experiencia: si elige Otra, explique.";
+                return false;
+            }
+
+            if (exp != "Otra")
+                ficha.ExperienciaOtraDetalle = null;
+            else
+                ficha.ExperienciaOtraDetalle = ficha.ExperienciaOtraDetalle!.Trim();
 
             ficha.ExperienciaNivel = exp;
 

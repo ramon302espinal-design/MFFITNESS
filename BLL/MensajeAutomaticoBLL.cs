@@ -323,8 +323,11 @@ namespace BLL
                     return UltimoDetalleEnvio;
                 }
 
+                string planAviso = string.IsNullOrWhiteSpace(nombrePlan) ? "Membresia" : nombrePlan.Trim();
+                if (!string.IsNullOrWhiteSpace(notaExtra))
+                    planAviso = $"{planAviso}. {notaExtra.Trim()}";
                 bool avisoTexto = EnviarAvisoPagoMembresiaSinPdf(
-                    clienteId, nombrePlan, monto, fechaVencimiento, pagoId);
+                    clienteId, planAviso, monto, fechaVencimiento, pagoId);
                 UltimoDetalleEnvio = avisoTexto
                     ? "WhatsApp: aviso de pago enviado (sin PDF adjunto)."
                     : "No se pudo publicar la factura PDF ni enviar aviso de pago por WhatsApp.";

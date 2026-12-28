@@ -3,8 +3,8 @@ using System;
 namespace CORE
 {
     /// <summary>
-    /// Ancla = día real del freeze (reloj del PC), solo lunes a viernes.
-    /// Congela el 11 → se reactiva el 11 o después (hábil), hasta fin de mes.
+    /// Congelar / descongelar se permiten en cualquier día (reloj del PC).
+    /// DiaAncla y DiasRestantes se siguen guardando para el registro.
     /// Al reactivar, curso de pago: ciclo 15 → vence el 15 del mismo mes (si aún no pasó).
     /// </summary>
     public static class CongelacionHelper

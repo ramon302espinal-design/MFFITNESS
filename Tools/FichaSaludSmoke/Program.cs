@@ -12,6 +12,7 @@ var ficha = new ClienteFichaSaludDTO
     EmergenciaTelefono = "8095551212",
     EmergenciaTelefonoAlt = "8095553434",
     NingunaEnfermedad = true,
+    NingunaLesion = false,
     ObjSalud = true,
     ObjTonificar = true,
     ExperienciaNivel = "Menos6Meses",

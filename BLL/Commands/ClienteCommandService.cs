@@ -110,7 +110,7 @@ namespace BLL.Commands
                 var bll = new ClienteBLL();
                 bll.Eliminar(id);
                 AppEventos.ClienteCatalogoCambiado();
-                return CommandResult.Ok("Cliente eliminado correctamente.");
+                return CommandResult.Ok("Cliente eliminado de la base de datos.");
             }
             catch (Exception ex)
             {

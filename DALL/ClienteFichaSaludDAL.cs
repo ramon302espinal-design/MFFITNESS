@@ -48,6 +48,7 @@ BEGIN
         LesionTobillo BIT NOT NULL CONSTRAINT DF_CFS_Tobillo DEFAULT(0),
         LesionCadera BIT NOT NULL CONSTRAINT DF_CFS_Cadera DEFAULT(0),
         LesionOtro BIT NOT NULL CONSTRAINT DF_CFS_LesionOtro DEFAULT(0),
+        NingunaLesion BIT NOT NULL CONSTRAINT DF_CFS_NingunaLesion DEFAULT(0),
         LesionDescripcion NVARCHAR(500) NULL,
         TomaMedicamentos BIT NOT NULL CONSTRAINT DF_CFS_TomaMeds DEFAULT(0),
         ListaMedicamentos NVARCHAR(500) NULL,
@@ -66,6 +67,7 @@ BEGIN
         ObjOtro BIT NOT NULL CONSTRAINT DF_CFS_ObjOtro DEFAULT(0),
         ObjOtroDescripcion NVARCHAR(200) NULL,
         ExperienciaNivel NVARCHAR(30) NULL,
+        ExperienciaOtraDetalle NVARCHAR(200) NULL,
         HorarioPreferido NVARCHAR(20) NULL,
         HorarioVariadoDetalle NVARCHAR(200) NULL,
         FechaIngreso DATE NULL,
@@ -74,6 +76,7 @@ BEGIN
 END");
 
                 AsegurarColumna("LesionOtro", "BIT NOT NULL CONSTRAINT DF_CFS_LesionOtro DEFAULT(0)");
+                AsegurarColumna("NingunaLesion", "BIT NOT NULL CONSTRAINT DF_CFS_NingunaLesion DEFAULT(0)");
                 AsegurarColumna("TieneAlergias", "BIT NOT NULL CONSTRAINT DF_CFS_Alergias DEFAULT(0)");
                 AsegurarColumna("AlergiasDescripcion", "NVARCHAR(500) NULL");
                 AsegurarColumna("TieneCirugias", "BIT NOT NULL CONSTRAINT DF_CFS_Cirugias DEFAULT(0)");
@@ -89,6 +92,7 @@ END");
                 AsegurarColumna("ObjOtro", "BIT NOT NULL CONSTRAINT DF_CFS_ObjOtro DEFAULT(0)");
                 AsegurarColumna("ObjOtroDescripcion", "NVARCHAR(200) NULL");
                 AsegurarColumna("ExperienciaNivel", "NVARCHAR(30) NULL");
+                AsegurarColumna("ExperienciaOtraDetalle", "NVARCHAR(200) NULL");
                 AsegurarColumna("HorarioPreferido", "NVARCHAR(20) NULL");
                 AsegurarColumna("HorarioVariadoDetalle", "NVARCHAR(200) NULL");
 
@@ -137,6 +141,7 @@ WHEN MATCHED THEN UPDATE SET
     LesionTobillo = @LesionTobillo,
     LesionCadera = @LesionCadera,
     LesionOtro = @LesionOtro,
+    NingunaLesion = @NingunaLesion,
     LesionDescripcion = @LesionDescripcion,
     TomaMedicamentos = @TomaMedicamentos,
     ListaMedicamentos = @ListaMedicamentos,
@@ -155,6 +160,7 @@ WHEN MATCHED THEN UPDATE SET
     ObjOtro = @ObjOtro,
     ObjOtroDescripcion = @ObjOtroDescripcion,
     ExperienciaNivel = @ExperienciaNivel,
+    ExperienciaOtraDetalle = @ExperienciaOtraDetalle,
     HorarioPreferido = @HorarioPreferido,
     HorarioVariadoDetalle = @HorarioVariadoDetalle,
     FechaIngreso = @FechaIngreso,
@@ -164,11 +170,11 @@ WHEN NOT MATCHED THEN INSERT
     ClienteId, EmergenciaNombre, EmergenciaParentesco, EmergenciaTelefono, EmergenciaTelefonoAlt,
     Diabetes, Hipertension, Asma, ProblemasCardiacos, ColesterolAlto, Artritis, Hernia, Epilepsia, Embarazo,
     NingunaEnfermedad, EnfermedadOtra,
-    LesionHombro, LesionRodilla, LesionEspalda, LesionCuello, LesionTobillo, LesionCadera, LesionOtro, LesionDescripcion,
+    LesionHombro, LesionRodilla, LesionEspalda, LesionCuello, LesionTobillo, LesionCadera, LesionOtro, NingunaLesion, LesionDescripcion,
     TomaMedicamentos, ListaMedicamentos,
     TieneAlergias, AlergiasDescripcion, TieneCirugias, CirugiasDescripcion, CirugiasFecha,
     ObjPerderGrasa, ObjGanarMasa, ObjTonificar, ObjMejorarCondicion, ObjRehabilitacion, ObjSalud, ObjCompetencia, ObjOtro, ObjOtroDescripcion,
-    ExperienciaNivel, HorarioPreferido, HorarioVariadoDetalle,
+    ExperienciaNivel, ExperienciaOtraDetalle, HorarioPreferido, HorarioVariadoDetalle,
     FechaIngreso, FechaActualizacion
 )
 VALUES
@@ -176,11 +182,11 @@ VALUES
     @ClienteId, @EmergenciaNombre, @EmergenciaParentesco, @EmergenciaTelefono, @EmergenciaTelefonoAlt,
     @Diabetes, @Hipertension, @Asma, @ProblemasCardiacos, @ColesterolAlto, @Artritis, @Hernia, @Epilepsia, @Embarazo,
     @NingunaEnfermedad, @EnfermedadOtra,
-    @LesionHombro, @LesionRodilla, @LesionEspalda, @LesionCuello, @LesionTobillo, @LesionCadera, @LesionOtro, @LesionDescripcion,
+    @LesionHombro, @LesionRodilla, @LesionEspalda, @LesionCuello, @LesionTobillo, @LesionCadera, @LesionOtro, @NingunaLesion, @LesionDescripcion,
     @TomaMedicamentos, @ListaMedicamentos,
     @TieneAlergias, @AlergiasDescripcion, @TieneCirugias, @CirugiasDescripcion, @CirugiasFecha,
     @ObjPerderGrasa, @ObjGanarMasa, @ObjTonificar, @ObjMejorarCondicion, @ObjRehabilitacion, @ObjSalud, @ObjCompetencia, @ObjOtro, @ObjOtroDescripcion,
-    @ExperienciaNivel, @HorarioPreferido, @HorarioVariadoDetalle,
+    @ExperienciaNivel, @ExperienciaOtraDetalle, @HorarioPreferido, @HorarioVariadoDetalle,
     @FechaIngreso, SYSDATETIME()
 );";
 
@@ -225,6 +231,7 @@ WHERE ClienteId = @ClienteId";
                 LesionTobillo = Bit(r, "LesionTobillo"),
                 LesionCadera = Bit(r, "LesionCadera"),
                 LesionOtro = Bit(r, "LesionOtro"),
+                NingunaLesion = Bit(r, "NingunaLesion"),
                 LesionDescripcion = r["LesionDescripcion"]?.ToString(),
                 TomaMedicamentos = Bit(r, "TomaMedicamentos"),
                 ListaMedicamentos = r["ListaMedicamentos"]?.ToString(),
@@ -243,6 +250,7 @@ WHERE ClienteId = @ClienteId";
                 ObjOtro = Bit(r, "ObjOtro"),
                 ObjOtroDescripcion = Col(r, "ObjOtroDescripcion"),
                 ExperienciaNivel = Col(r, "ExperienciaNivel"),
+                ExperienciaOtraDetalle = Col(r, "ExperienciaOtraDetalle"),
                 HorarioPreferido = Col(r, "HorarioPreferido"),
                 HorarioVariadoDetalle = Col(r, "HorarioVariadoDetalle"),
                 FechaIngreso = DateOrNull(r, "FechaIngreso")
@@ -285,6 +293,7 @@ WHERE ClienteId = @ClienteId";
             new SqlParameter("@LesionTobillo", f.LesionTobillo),
             new SqlParameter("@LesionCadera", f.LesionCadera),
             new SqlParameter("@LesionOtro", f.LesionOtro),
+            new SqlParameter("@NingunaLesion", f.NingunaLesion),
             new SqlParameter("@LesionDescripcion", (object?)NullIfEmpty(f.LesionDescripcion) ?? DBNull.Value),
             new SqlParameter("@TomaMedicamentos", f.TomaMedicamentos),
             new SqlParameter("@ListaMedicamentos", (object?)NullIfEmpty(f.ListaMedicamentos) ?? DBNull.Value),
@@ -303,6 +312,7 @@ WHERE ClienteId = @ClienteId";
             new SqlParameter("@ObjOtro", f.ObjOtro),
             new SqlParameter("@ObjOtroDescripcion", (object?)NullIfEmpty(f.ObjOtroDescripcion) ?? DBNull.Value),
             new SqlParameter("@ExperienciaNivel", (object?)NullIfEmpty(f.ExperienciaNivel) ?? DBNull.Value),
+            new SqlParameter("@ExperienciaOtraDetalle", (object?)NullIfEmpty(f.ExperienciaOtraDetalle) ?? DBNull.Value),
             new SqlParameter("@HorarioPreferido", (object?)NullIfEmpty(f.HorarioPreferido) ?? DBNull.Value),
             new SqlParameter("@HorarioVariadoDetalle", (object?)NullIfEmpty(f.HorarioVariadoDetalle) ?? DBNull.Value),
             new SqlParameter("@FechaIngreso", (object?)f.FechaIngreso?.Date ?? DBNull.Value)

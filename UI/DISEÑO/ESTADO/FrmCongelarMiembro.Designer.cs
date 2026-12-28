@@ -57,7 +57,7 @@ namespace UI.DISEÑO
             lblInfo.Name = "lblInfo";
             lblInfo.Size = new Size(428, 48);
             lblInfo.TabIndex = 2;
-            lblInfo.Text = "Reactivación: mismo día o después, lunes a viernes. Plan 15 → vence el 15 de ese mes.";
+            lblInfo.Text = "Se puede congelar y reactivar en cualquier momento. Plan 15 → vence el 15 de ese mes.";
             // 
             // lblMotivo
             // 

@@ -31,6 +31,7 @@ namespace DTO
         public bool LesionTobillo { get; set; }
         public bool LesionCadera { get; set; }
         public bool LesionOtro { get; set; }
+        public bool NingunaLesion { get; set; }
         public string? LesionDescripcion { get; set; }
 
         public bool TomaMedicamentos { get; set; }
@@ -53,8 +54,9 @@ namespace DTO
         public bool ObjOtro { get; set; }
         public string? ObjOtroDescripcion { get; set; }
 
-        /// <summary>Nunca | Menos6Meses | 1Ano | 2Anos | Mas5Anos</summary>
+        /// <summary>Nunca | Menos6Meses | 1Ano | 2Anos | Mas5Anos | Otra</summary>
         public string? ExperienciaNivel { get; set; }
+        public string? ExperienciaOtraDetalle { get; set; }
 
         /// <summary>Manana | Tarde | Noche | Variado</summary>
         public string? HorarioPreferido { get; set; }

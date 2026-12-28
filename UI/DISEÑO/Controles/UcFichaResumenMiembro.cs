@@ -159,7 +159,7 @@ namespace UI.DISEÑO.Controles
             SetValor(lblEmTelAltValor, TextoOGuion(ficha.EmergenciaTelefonoAlt));
 
             SetValor(lblObjetivosValor, FormatearObjetivos(ficha));
-            SetValor(lblExperienciaValor, FormatearExperiencia(ficha.ExperienciaNivel));
+            SetValor(lblExperienciaValor, FormatearExperiencia(ficha));
             SetValor(lblHorarioValor, FormatearHorario(ficha));
 
             string enfermedades = FormatearEnfermedades(ficha);
@@ -238,15 +238,28 @@ namespace UI.DISEÑO.Controles
             return items.Count == 0 ? "Sin objetivos registrados" : string.Join(", ", items);
         }
 
-        private static string FormatearExperiencia(string? codigo) => codigo switch
+        private static string FormatearExperiencia(ClienteFichaSaludDTO ficha)
         {
-            "Nunca" => "Nunca entrenó",
-            "Menos6Meses" => "Menos de 6 meses",
-            "1Ano" => "Alrededor de 1 año",
-            "2Anos" => "Alrededor de 2 años",
-            "Mas5Anos" => "Más de 5 años",
-            _ => string.IsNullOrWhiteSpace(codigo) ? "No registrada" : codigo
-        };
+            string codigo = ficha.ExperienciaNivel ?? string.Empty;
+            string baseExp = codigo switch
+            {
+                "Nunca" => "Nunca entrenó",
+                "Menos6Meses" => "Menos de 6 meses",
+                "1Ano" => "Alrededor de 1 año",
+                "2Anos" => "Alrededor de 2 años",
+                "Mas5Anos" => "Más de 5 años",
+                "Otra" => "Otra",
+                _ => string.IsNullOrWhiteSpace(codigo) ? "No registrada" : codigo
+            };
+
+            if (string.Equals(codigo, "Otra", StringComparison.OrdinalIgnoreCase)
+                && !string.IsNullOrWhiteSpace(ficha.ExperienciaOtraDetalle))
+            {
+                return $"{baseExp}: {ficha.ExperienciaOtraDetalle.Trim()}";
+            }
+
+            return baseExp;
+        }
 
         private static string FormatearHorario(ClienteFichaSaludDTO ficha)
         {
@@ -299,6 +312,9 @@ namespace UI.DISEÑO.Controles
             if (ficha.LesionTobillo) zonas.Add("Tobillo");
             if (ficha.LesionCadera) zonas.Add("Cadera");
             if (ficha.LesionOtro) zonas.Add("Otro");
+
+            if (ficha.NingunaLesion)
+                return "Ninguno";
 
             bool tieneDesc = !string.IsNullOrWhiteSpace(ficha.LesionDescripcion);
             if (zonas.Count == 0 && !tieneDesc)

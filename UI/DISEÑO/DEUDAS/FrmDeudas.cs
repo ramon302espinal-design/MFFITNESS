@@ -1337,19 +1337,18 @@ namespace UI
         }
 
         // ===============================
-        // ENVIAR WHATSAPP (RECORDATORIO MANUAL)
+        // ENVIAR WHATSAPP (COMPARTIR MANUAL)
         // ===============================
         private void btnEnviarWhatsApp_Click(object sender, EventArgs e)
         {
             try
             {
-                if (dgvDeudas.CurrentRow == null)
+                if (dgvDeudas.CurrentRow == null || dgvDeudas.CurrentRow.IsNewRow)
                 {
-                    MessageBox.Show("Seleccione una deuda para enviar recordatorio.", "Aviso");
+                    MessageBox.Show("Seleccione una deuda en la tabla para compartir por WhatsApp.", "Aviso");
                     return;
                 }
 
-                // 🔥 VALIDAR COLUMNAS NECESARIAS
                 if (!dgvDeudas.Columns.Contains("ClienteId") ||
                     !dgvDeudas.Columns.Contains("Nombre"))
                 {
@@ -1357,54 +1356,55 @@ namespace UI
                     return;
                 }
 
-                var row = dgvDeudas.CurrentRow;
-
-                if (row.Cells["ClienteId"].Value == null || row.Cells["ClienteId"].Value == DBNull.Value)
+                DataRow? fila = ObtenerFilaDeudaSeleccionada();
+                if (fila == null)
                 {
                     MessageBox.Show("Seleccione una deuda válida.", "Aviso");
                     return;
                 }
 
-                int clienteId = Convert.ToInt32(row.Cells["ClienteId"].Value);
-                string nombre = row.Cells["Nombre"].Value?.ToString() ?? "Cliente";
-
-                // Un solo mensaje con TODO lo que debe el miembro (membresía y
-                // producto a crédito), con la fecha de cada financiamiento.
-                bool enviado;
-                Cursor = Cursors.WaitCursor;
-                try
+                if (fila["ClienteId"] == null || fila["ClienteId"] == DBNull.Value)
                 {
-                    enviado = deudaBLL.EnviarResumenDeudasCliente(clienteId);
-                }
-                finally
-                {
-                    Cursor = Cursors.Default;
+                    MessageBox.Show("Seleccione una deuda válida.", "Aviso");
+                    return;
                 }
 
-                if (enviado)
+                int clienteId = Convert.ToInt32(fila["ClienteId"]);
+                string nombre = fila["Nombre"]?.ToString() ?? "Cliente";
+
+                DataRow? cliente = new ClienteBLL().ObtenerPorId(clienteId);
+                string? telefono = cliente?["Telefono"]?.ToString();
+                string mensaje = WhatsAppManualShareHelper.ConstruirAvisoDeudaDesdeFila(fila);
+
+                if (!WhatsAppManualShareHelper.TryAbrirChatWhatsApp(telefono, mensaje, out string error))
                 {
                     MessageBox.Show(
-                        $"Estado de cuenta enviado a {nombre} por WhatsApp.",
-                        "Exito",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Information);
-                }
-                else
-                {
-                    string? error = deudaBLL.UltimoDetalleWhatsApp
-                                    ?? deudaBLL.ObtenerUltimoErrorWhatsApp(clienteId);
-                    MessageBox.Show(
-                        $"No se pudo enviar WhatsApp a {nombre}.\n\n" +
-                        (error ?? "Revise la plantilla de Twilio y el teléfono del miembro."),
+                        $"No se pudo abrir el WhatsApp de {nombre}.\n\n{error}",
                         "Aviso",
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Warning);
+                    return;
                 }
+
+                MessageBox.Show(
+                    $"WhatsApp de {nombre} abierto con el aviso listo.\n\n" +
+                    "Revise el mensaje y envíelo manualmente.",
+                    "WhatsApp",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Error enviando WhatsApp: {ex.Message}", "Error");
+                MessageBox.Show($"Error abriendo WhatsApp: {ex.Message}", "Error");
             }
+        }
+
+        private DataRow? ObtenerFilaDeudaSeleccionada()
+        {
+            if (dgvDeudas.CurrentRow?.DataBoundItem is DataRowView vista)
+                return vista.Row;
+
+            return null;
         }
 
 

@@ -91,10 +91,6 @@ namespace BLL
             int membresiaId = Convert.ToInt32(membresia["Id"]);
             DateTime fechaFin = Convert.ToDateTime(membresia["FechaFin"]).Date;
             DateTime hoy = CongelacionHelper.HoyPc();
-            if (CongelacionHelper.EsFinDeSemana(hoy))
-                throw new InvalidOperationException(
-                    "El congelamiento solo se registra de lunes a viernes (no sábado ni domingo).");
-
             int diaAncla = CongelacionHelper.CalcularDiaAncla(hoy);
             int diasRestantes = CongelacionHelper.CalcularDiasRestantes(fechaFin, hoy);
 
@@ -137,18 +133,6 @@ namespace BLL
                 ?? throw new Exception("El cliente no tiene un congelamiento activo.");
 
             DateTime hoy = CongelacionHelper.HoyPc();
-            int diaAncla = cong.FechaCongelacion.Day > 0
-                ? cong.FechaCongelacion.Day
-                : cong.DiaAncla;
-
-            if (!CongelacionHelper.PuedeActivarHoy(diaAncla, hoy))
-            {
-                var cliente = clienteDAL.ObtenerClientePorId(clienteId);
-                string nombre = cliente?["Nombre"]?.ToString() ?? "El cliente";
-                throw new InvalidOperationException(
-                    CongelacionHelper.MensajeActivacionBloqueada(nombre, diaAncla, hoy));
-            }
-
             DateTime nuevaFechaFin = CongelacionHelper.CalcularFechaFinAlActivar(
                 hoy,
                 cong.FechaFinOriginal,
@@ -838,7 +822,8 @@ namespace BLL
             DateTime fechaVencimiento,
             string metodoPago,
             int pagoId,
-            string? nombrePlanOverride = null)
+            string? nombrePlanOverride = null,
+            string? notaExtra = null)
         {
             string nombrePlan = nombrePlanOverride?.Trim() ?? string.Empty;
             if (string.IsNullOrWhiteSpace(nombrePlan))
@@ -863,7 +848,8 @@ namespace BLL
                     fechaVencimiento,
                     numeroRecibo,
                     metodoPago,
-                    pagoId);
+                    pagoId,
+                    notaExtra: notaExtra);
             }
             catch (Exception ex)
             {

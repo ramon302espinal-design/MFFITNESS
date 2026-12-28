@@ -130,10 +130,10 @@ namespace UI
             btnEnviarWhatsApp.ForeColor = SystemColors.WindowText;
             btnEnviarWhatsApp.Location = new Point(373, 487);
             btnEnviarWhatsApp.Name = "btnEnviarWhatsApp";
-            btnEnviarWhatsApp.Size = new Size(180, 59);
+            btnEnviarWhatsApp.Size = new Size(210, 59);
             btnEnviarWhatsApp.TabIndex = 7;
             btnEnviarWhatsApp.Tag = "classic";
-            btnEnviarWhatsApp.Text = "ENVIAR WHATSAPP";
+            btnEnviarWhatsApp.Text = "COMPARTIR WHATSAPP";
             btnEnviarWhatsApp.UseVisualStyleBackColor = false;
             btnEnviarWhatsApp.Click += btnEnviarWhatsApp_Click;
             // 
@@ -142,7 +142,7 @@ namespace UI
             btnActualizar.BackColor = SystemColors.Window;
             btnActualizar.FlatStyle = FlatStyle.Flat;
             btnActualizar.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-            btnActualizar.Location = new Point(563, 487);
+            btnActualizar.Location = new Point(593, 487);
             btnActualizar.Name = "btnActualizar";
             btnActualizar.Size = new Size(140, 59);
             btnActualizar.TabIndex = 8;

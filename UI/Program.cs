@@ -8,6 +8,7 @@ using System.Windows.Forms;
 using UI.DISEÑO;
 using UI.Facturas;
 using UI.Helpers;
+using UI.WebBridge;
 
 namespace UI
 {
@@ -69,6 +70,20 @@ namespace UI
                 }
             }
 
+            // Puente local con la web: la web lee el POS y, al aprobar, registra el pago aquí.
+            try
+            {
+                System.Threading.Tasks.Task.Run(() =>
+                {
+                    try { WebBridgeHost.Start(); }
+                    catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"WebBridge: {ex.Message}"); }
+                });
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"WebBridge: {ex.Message}");
+            }
+
             // WhatsApp: Kestrel + túnel ngrok (webhook inbound) siempre que WhatsApp esté activo.
             try
             {
@@ -115,6 +130,7 @@ namespace UI
 
             try
             {
+                WebBridgeHost.Stop();
                 ChatNotificationHost.Stop();
                 WhatsAppStackBootstrapper.Shutdown();
             }

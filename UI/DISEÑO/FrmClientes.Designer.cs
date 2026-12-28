@@ -79,6 +79,7 @@ namespace UI.DISEÑO
             chkLesionTobillo = new CheckBox();
             chkLesionCadera = new CheckBox();
             checkBox1 = new CheckBox();
+            chkNingunaLesion = new CheckBox();
             lblLesionDescripcion = new Label();
             lblMedicamentos = new Label();
             panelMedicamentos = new Panel();
@@ -119,6 +120,8 @@ namespace UI.DISEÑO
             rbExp1Ano = new RadioButton();
             rbExp2Anos = new RadioButton();
             rbExpMas5 = new RadioButton();
+            rbExpOtra = new RadioButton();
+            txtExpOtraDetalle = new TextBox();
             lblHorarioPreferido = new Label();
             panelHorario = new Panel();
             rbHorManana = new RadioButton();
@@ -298,7 +301,7 @@ namespace UI.DISEÑO
             // tabAgregar
             // 
             tabAgregar.AutoScroll = true;
-            tabAgregar.AutoScrollMinSize = new Size(1200, 1350);
+            tabAgregar.AutoScrollMinSize = new Size(1200, 1430);
             tabAgregar.BackColor = Color.White;
             tabAgregar.Controls.Add(btnCrear);
             tabAgregar.Controls.Add(txtLesionDescripcion);
@@ -352,6 +355,7 @@ namespace UI.DISEÑO
             tabAgregar.Controls.Add(chkLesionTobillo);
             tabAgregar.Controls.Add(chkLesionCadera);
             tabAgregar.Controls.Add(checkBox1);
+            tabAgregar.Controls.Add(chkNingunaLesion);
             tabAgregar.Controls.Add(lblLesionDescripcion);
             tabAgregar.Controls.Add(lblMedicamentos);
             tabAgregar.Controls.Add(panelMedicamentos);
@@ -394,10 +398,10 @@ namespace UI.DISEÑO
             // 
             txtLesionDescripcion.Enabled = false;
             txtLesionDescripcion.Font = new Font("Segoe UI", 11F);
-            txtLesionDescripcion.Location = new Point(771, 340);
+            txtLesionDescripcion.Location = new Point(662, 376);
             txtLesionDescripcion.Name = "txtLesionDescripcion";
             txtLesionDescripcion.PlaceholderText = "Describa la lesión...";
-            txtLesionDescripcion.Size = new Size(389, 32);
+            txtLesionDescripcion.Size = new Size(498, 32);
             txtLesionDescripcion.TabIndex = 47;
             // 
             // cmbsexo
@@ -583,7 +587,7 @@ namespace UI.DISEÑO
             btnAgregar.FlatStyle = FlatStyle.Flat;
             btnAgregar.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
             btnAgregar.ForeColor = Color.White;
-            btnAgregar.Location = new Point(812, 1265);
+            btnAgregar.Location = new Point(812, 1345);
             btnAgregar.Name = "btnAgregar";
             btnAgregar.Size = new Size(177, 55);
             btnAgregar.TabIndex = 12;
@@ -906,6 +910,17 @@ namespace UI.DISEÑO
             checkBox1.Text = "Otro";
             checkBox1.UseVisualStyleBackColor = true;
             // 
+            // chkNingunaLesion
+            // 
+            chkNingunaLesion.AutoSize = true;
+            chkNingunaLesion.Font = new Font("Segoe UI", 10F);
+            chkNingunaLesion.Location = new Point(850, 342);
+            chkNingunaLesion.Name = "chkNingunaLesion";
+            chkNingunaLesion.Size = new Size(90, 27);
+            chkNingunaLesion.TabIndex = 47;
+            chkNingunaLesion.Text = "Ninguno";
+            chkNingunaLesion.UseVisualStyleBackColor = true;
+            // 
             // lblLesionDescripcion
             // 
             lblLesionDescripcion.AutoSize = true;
@@ -922,7 +937,7 @@ namespace UI.DISEÑO
             lblMedicamentos.AutoSize = true;
             lblMedicamentos.Font = new Font("Segoe UI", 13F, FontStyle.Bold);
             lblMedicamentos.ForeColor = Color.FromArgb(15, 23, 42);
-            lblMedicamentos.Location = new Point(749, 386);
+            lblMedicamentos.Location = new Point(749, 426);
             lblMedicamentos.Name = "lblMedicamentos";
             lblMedicamentos.Size = new Size(189, 30);
             lblMedicamentos.TabIndex = 48;
@@ -933,7 +948,7 @@ namespace UI.DISEÑO
             panelMedicamentos.BackColor = Color.Transparent;
             panelMedicamentos.Controls.Add(rbMedicamentosSi);
             panelMedicamentos.Controls.Add(rbMedicamentosNo);
-            panelMedicamentos.Location = new Point(680, 426);
+            panelMedicamentos.Location = new Point(680, 466);
             panelMedicamentos.Name = "panelMedicamentos";
             panelMedicamentos.Size = new Size(170, 36);
             panelMedicamentos.TabIndex = 49;
@@ -967,7 +982,7 @@ namespace UI.DISEÑO
             lblListaMedicamentos.AutoSize = true;
             lblListaMedicamentos.Enabled = false;
             lblListaMedicamentos.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-            lblListaMedicamentos.Location = new Point(662, 468);
+            lblListaMedicamentos.Location = new Point(662, 508);
             lblListaMedicamentos.Name = "lblListaMedicamentos";
             lblListaMedicamentos.Size = new Size(194, 23);
             lblListaMedicamentos.TabIndex = 50;
@@ -977,7 +992,7 @@ namespace UI.DISEÑO
             // 
             txtListaMedicamentos.Enabled = false;
             txtListaMedicamentos.Font = new Font("Segoe UI", 11F);
-            txtListaMedicamentos.Location = new Point(662, 495);
+            txtListaMedicamentos.Location = new Point(662, 535);
             txtListaMedicamentos.Name = "txtListaMedicamentos";
             txtListaMedicamentos.PlaceholderText = "Ej: Losartán 50mg, Metformina...";
             txtListaMedicamentos.Size = new Size(560, 32);
@@ -988,7 +1003,7 @@ namespace UI.DISEÑO
             lblAlergias.AutoSize = true;
             lblAlergias.Font = new Font("Segoe UI", 13F, FontStyle.Bold);
             lblAlergias.ForeColor = Color.FromArgb(15, 23, 42);
-            lblAlergias.Location = new Point(749, 545);
+            lblAlergias.Location = new Point(749, 585);
             lblAlergias.Name = "lblAlergias";
             lblAlergias.Size = new Size(115, 30);
             lblAlergias.TabIndex = 52;
@@ -1000,7 +1015,7 @@ namespace UI.DISEÑO
             panelAlergias.BackColor = Color.Transparent;
             panelAlergias.Controls.Add(rbAlergiasSi);
             panelAlergias.Controls.Add(rbAlergiasNo);
-            panelAlergias.Location = new Point(662, 581);
+            panelAlergias.Location = new Point(662, 621);
             panelAlergias.Name = "panelAlergias";
             panelAlergias.Size = new Size(384, 36);
             panelAlergias.TabIndex = 53;
@@ -1034,7 +1049,7 @@ namespace UI.DISEÑO
             lblAlergiasDescripcion.AutoSize = true;
             lblAlergiasDescripcion.Enabled = false;
             lblAlergiasDescripcion.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-            lblAlergiasDescripcion.Location = new Point(662, 623);
+            lblAlergiasDescripcion.Location = new Point(662, 663);
             lblAlergiasDescripcion.Name = "lblAlergiasDescripcion";
             lblAlergiasDescripcion.Size = new Size(103, 23);
             lblAlergiasDescripcion.TabIndex = 54;
@@ -1044,7 +1059,7 @@ namespace UI.DISEÑO
             // 
             txtAlergiasDescripcion.Enabled = false;
             txtAlergiasDescripcion.Font = new Font("Segoe UI", 11F);
-            txtAlergiasDescripcion.Location = new Point(662, 650);
+            txtAlergiasDescripcion.Location = new Point(662, 690);
             txtAlergiasDescripcion.Name = "txtAlergiasDescripcion";
             txtAlergiasDescripcion.PlaceholderText = "Describa las alergias...";
             txtAlergiasDescripcion.Size = new Size(560, 32);
@@ -1055,7 +1070,7 @@ namespace UI.DISEÑO
             lblCirugias.AutoSize = true;
             lblCirugias.Font = new Font("Segoe UI", 13F, FontStyle.Bold);
             lblCirugias.ForeColor = Color.FromArgb(15, 23, 42);
-            lblCirugias.Location = new Point(749, 700);
+            lblCirugias.Location = new Point(749, 740);
             lblCirugias.Name = "lblCirugias";
             lblCirugias.Size = new Size(114, 30);
             lblCirugias.TabIndex = 56;
@@ -1066,7 +1081,7 @@ namespace UI.DISEÑO
             panelCirugias.BackColor = Color.Transparent;
             panelCirugias.Controls.Add(rbCirugiasSi);
             panelCirugias.Controls.Add(rbCirugiasNo);
-            panelCirugias.Location = new Point(662, 736);
+            panelCirugias.Location = new Point(662, 776);
             panelCirugias.Name = "panelCirugias";
             panelCirugias.Size = new Size(200, 36);
             panelCirugias.TabIndex = 57;
@@ -1100,7 +1115,7 @@ namespace UI.DISEÑO
             lblCirugiasDescripcion.AutoSize = true;
             lblCirugiasDescripcion.Enabled = false;
             lblCirugiasDescripcion.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-            lblCirugiasDescripcion.Location = new Point(662, 786);
+            lblCirugiasDescripcion.Location = new Point(662, 826);
             lblCirugiasDescripcion.Name = "lblCirugiasDescripcion";
             lblCirugiasDescripcion.Size = new Size(103, 23);
             lblCirugiasDescripcion.TabIndex = 58;
@@ -1110,7 +1125,7 @@ namespace UI.DISEÑO
             // 
             txtCirugiasDescripcion.Enabled = false;
             txtCirugiasDescripcion.Font = new Font("Segoe UI", 11F);
-            txtCirugiasDescripcion.Location = new Point(772, 783);
+            txtCirugiasDescripcion.Location = new Point(772, 823);
             txtCirugiasDescripcion.Name = "txtCirugiasDescripcion";
             txtCirugiasDescripcion.PlaceholderText = "Describa la cirugía...";
             txtCirugiasDescripcion.Size = new Size(450, 32);
@@ -1121,7 +1136,7 @@ namespace UI.DISEÑO
             lblCirugiasFecha.AutoSize = true;
             lblCirugiasFecha.Enabled = false;
             lblCirugiasFecha.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-            lblCirugiasFecha.Location = new Point(662, 832);
+            lblCirugiasFecha.Location = new Point(662, 872);
             lblCirugiasFecha.Name = "lblCirugiasFecha";
             lblCirugiasFecha.Size = new Size(55, 23);
             lblCirugiasFecha.TabIndex = 60;
@@ -1133,7 +1148,7 @@ namespace UI.DISEÑO
             dtpCirugiasFecha.Enabled = false;
             dtpCirugiasFecha.Font = new Font("Segoe UI", 11F);
             dtpCirugiasFecha.Format = DateTimePickerFormat.Custom;
-            dtpCirugiasFecha.Location = new Point(721, 828);
+            dtpCirugiasFecha.Location = new Point(721, 868);
             dtpCirugiasFecha.MinDate = new DateTime(1950, 1, 1, 0, 0, 0, 0);
             dtpCirugiasFecha.Name = "dtpCirugiasFecha";
             dtpCirugiasFecha.Size = new Size(220, 32);
@@ -1145,7 +1160,7 @@ namespace UI.DISEÑO
             lblCirugiaAntiguedad.Enabled = false;
             lblCirugiaAntiguedad.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
             lblCirugiaAntiguedad.ForeColor = Color.FromArgb(0, 122, 204);
-            lblCirugiaAntiguedad.Location = new Point(1005, 818);
+            lblCirugiaAntiguedad.Location = new Point(1005, 858);
             lblCirugiaAntiguedad.Name = "lblCirugiaAntiguedad";
             lblCirugiaAntiguedad.Size = new Size(0, 23);
             lblCirugiaAntiguedad.TabIndex = 61;
@@ -1155,7 +1170,7 @@ namespace UI.DISEÑO
             lblObjetivoFitness.AutoSize = true;
             lblObjetivoFitness.Font = new Font("Segoe UI", 13F, FontStyle.Bold);
             lblObjetivoFitness.ForeColor = Color.FromArgb(15, 23, 42);
-            lblObjetivoFitness.Location = new Point(720, 870);
+            lblObjetivoFitness.Location = new Point(720, 910);
             lblObjetivoFitness.Name = "lblObjetivoFitness";
             lblObjetivoFitness.Size = new Size(208, 30);
             lblObjetivoFitness.TabIndex = 62;
@@ -1166,7 +1181,7 @@ namespace UI.DISEÑO
             lblObjetivoHint.AutoSize = true;
             lblObjetivoHint.Font = new Font("Segoe UI", 9F, FontStyle.Italic);
             lblObjetivoHint.ForeColor = Color.FromArgb(100, 116, 139);
-            lblObjetivoHint.Location = new Point(933, 876);
+            lblObjetivoHint.Location = new Point(933, 916);
             lblObjetivoHint.Name = "lblObjetivoHint";
             lblObjetivoHint.Size = new Size(138, 20);
             lblObjetivoHint.TabIndex = 63;
@@ -1176,7 +1191,7 @@ namespace UI.DISEÑO
             // 
             chkObjPerderGrasa.AutoSize = true;
             chkObjPerderGrasa.Font = new Font("Segoe UI", 10F);
-            chkObjPerderGrasa.Location = new Point(662, 910);
+            chkObjPerderGrasa.Location = new Point(662, 950);
             chkObjPerderGrasa.Name = "chkObjPerderGrasa";
             chkObjPerderGrasa.Size = new Size(127, 27);
             chkObjPerderGrasa.TabIndex = 64;
@@ -1187,7 +1202,7 @@ namespace UI.DISEÑO
             // 
             chkObjGanarMasa.AutoSize = true;
             chkObjGanarMasa.Font = new Font("Segoe UI", 10F);
-            chkObjGanarMasa.Location = new Point(850, 910);
+            chkObjGanarMasa.Location = new Point(850, 950);
             chkObjGanarMasa.Name = "chkObjGanarMasa";
             chkObjGanarMasa.Size = new Size(197, 27);
             chkObjGanarMasa.TabIndex = 65;
@@ -1198,7 +1213,7 @@ namespace UI.DISEÑO
             // 
             chkObjTonificar.AutoSize = true;
             chkObjTonificar.Font = new Font("Segoe UI", 10F);
-            chkObjTonificar.Location = new Point(1051, 910);
+            chkObjTonificar.Location = new Point(1051, 950);
             chkObjTonificar.Name = "chkObjTonificar";
             chkObjTonificar.Size = new Size(95, 27);
             chkObjTonificar.TabIndex = 66;
@@ -1209,7 +1224,7 @@ namespace UI.DISEÑO
             // 
             chkObjMejorarCondicion.AutoSize = true;
             chkObjMejorarCondicion.Font = new Font("Segoe UI", 10F);
-            chkObjMejorarCondicion.Location = new Point(662, 942);
+            chkObjMejorarCondicion.Location = new Point(662, 982);
             chkObjMejorarCondicion.Name = "chkObjMejorarCondicion";
             chkObjMejorarCondicion.Size = new Size(212, 27);
             chkObjMejorarCondicion.TabIndex = 67;
@@ -1220,7 +1235,7 @@ namespace UI.DISEÑO
             // 
             chkObjRehabilitacion.AutoSize = true;
             chkObjRehabilitacion.Font = new Font("Segoe UI", 10F);
-            chkObjRehabilitacion.Location = new Point(850, 942);
+            chkObjRehabilitacion.Location = new Point(850, 982);
             chkObjRehabilitacion.Name = "chkObjRehabilitacion";
             chkObjRehabilitacion.Size = new Size(139, 27);
             chkObjRehabilitacion.TabIndex = 68;
@@ -1231,7 +1246,7 @@ namespace UI.DISEÑO
             // 
             chkObjSalud.AutoSize = true;
             chkObjSalud.Font = new Font("Segoe UI", 10F);
-            chkObjSalud.Location = new Point(1040, 942);
+            chkObjSalud.Location = new Point(1040, 982);
             chkObjSalud.Name = "chkObjSalud";
             chkObjSalud.Size = new Size(74, 27);
             chkObjSalud.TabIndex = 69;
@@ -1242,7 +1257,7 @@ namespace UI.DISEÑO
             // 
             chkObjCompetencia.AutoSize = true;
             chkObjCompetencia.Font = new Font("Segoe UI", 10F);
-            chkObjCompetencia.Location = new Point(662, 974);
+            chkObjCompetencia.Location = new Point(662, 1014);
             chkObjCompetencia.Name = "chkObjCompetencia";
             chkObjCompetencia.Size = new Size(133, 27);
             chkObjCompetencia.TabIndex = 70;
@@ -1253,7 +1268,7 @@ namespace UI.DISEÑO
             // 
             chkObjOtro.AutoSize = true;
             chkObjOtro.Font = new Font("Segoe UI", 10F);
-            chkObjOtro.Location = new Point(850, 974);
+            chkObjOtro.Location = new Point(850, 1014);
             chkObjOtro.Name = "chkObjOtro";
             chkObjOtro.Size = new Size(67, 27);
             chkObjOtro.TabIndex = 71;
@@ -1264,7 +1279,7 @@ namespace UI.DISEÑO
             // 
             txtObjOtroDescripcion.Enabled = false;
             txtObjOtroDescripcion.Font = new Font("Segoe UI", 11F);
-            txtObjOtroDescripcion.Location = new Point(920, 970);
+            txtObjOtroDescripcion.Location = new Point(920, 1010);
             txtObjOtroDescripcion.Name = "txtObjOtroDescripcion";
             txtObjOtroDescripcion.PlaceholderText = "Especifique otro objetivo...";
             txtObjOtroDescripcion.Size = new Size(280, 32);
@@ -1275,7 +1290,7 @@ namespace UI.DISEÑO
             lblExperiencia.AutoSize = true;
             lblExperiencia.Font = new Font("Segoe UI", 13F, FontStyle.Bold);
             lblExperiencia.ForeColor = Color.FromArgb(15, 23, 42);
-            lblExperiencia.Location = new Point(749, 1025);
+            lblExperiencia.Location = new Point(749, 1065);
             lblExperiencia.Name = "lblExperiencia";
             lblExperiencia.Size = new Size(151, 30);
             lblExperiencia.TabIndex = 73;
@@ -1289,9 +1304,11 @@ namespace UI.DISEÑO
             panelExperiencia.Controls.Add(rbExp1Ano);
             panelExperiencia.Controls.Add(rbExp2Anos);
             panelExperiencia.Controls.Add(rbExpMas5);
-            panelExperiencia.Location = new Point(662, 1061);
+            panelExperiencia.Controls.Add(rbExpOtra);
+            panelExperiencia.Controls.Add(txtExpOtraDetalle);
+            panelExperiencia.Location = new Point(662, 1101);
             panelExperiencia.Name = "panelExperiencia";
-            panelExperiencia.Size = new Size(560, 70);
+            panelExperiencia.Size = new Size(560, 108);
             panelExperiencia.TabIndex = 74;
             // 
             // rbExpNunca
@@ -1354,12 +1371,35 @@ namespace UI.DISEÑO
             rbExpMas5.Text = "Más de 5 años";
             rbExpMas5.UseVisualStyleBackColor = true;
             // 
+            // rbExpOtra
+            // 
+            rbExpOtra.AutoSize = true;
+            rbExpOtra.Font = new Font("Segoe UI", 10F);
+            rbExpOtra.Location = new Point(378, 36);
+            rbExpOtra.Name = "rbExpOtra";
+            rbExpOtra.Size = new Size(62, 27);
+            rbExpOtra.TabIndex = 5;
+            rbExpOtra.Tag = "Otra";
+            rbExpOtra.Text = "Otra";
+            rbExpOtra.UseVisualStyleBackColor = true;
+            // 
+            // txtExpOtraDetalle
+            // 
+            txtExpOtraDetalle.Enabled = false;
+            txtExpOtraDetalle.Font = new Font("Segoe UI", 11F);
+            txtExpOtraDetalle.Location = new Point(0, 68);
+            txtExpOtraDetalle.MaxLength = 200;
+            txtExpOtraDetalle.Name = "txtExpOtraDetalle";
+            txtExpOtraDetalle.PlaceholderText = "Explique su experiencia...";
+            txtExpOtraDetalle.Size = new Size(380, 32);
+            txtExpOtraDetalle.TabIndex = 6;
+            // 
             // lblHorarioPreferido
             // 
             lblHorarioPreferido.AutoSize = true;
             lblHorarioPreferido.Font = new Font("Segoe UI", 13F, FontStyle.Bold);
             lblHorarioPreferido.ForeColor = Color.FromArgb(15, 23, 42);
-            lblHorarioPreferido.Location = new Point(720, 1145);
+            lblHorarioPreferido.Location = new Point(720, 1225);
             lblHorarioPreferido.Name = "lblHorarioPreferido";
             lblHorarioPreferido.Size = new Size(237, 30);
             lblHorarioPreferido.TabIndex = 75;
@@ -1373,7 +1413,7 @@ namespace UI.DISEÑO
             panelHorario.Controls.Add(rbHorNoche);
             panelHorario.Controls.Add(rbHorVariado);
             panelHorario.Controls.Add(txtHorarioVariadoDetalle);
-            panelHorario.Location = new Point(662, 1181);
+            panelHorario.Location = new Point(662, 1261);
             panelHorario.Name = "panelHorario";
             panelHorario.Size = new Size(560, 70);
             panelHorario.TabIndex = 76;
@@ -1674,6 +1714,7 @@ namespace UI.DISEÑO
         private CheckBox chkLesionTobillo;
         private CheckBox chkLesionCadera;
         private CheckBox checkBox1;
+        private CheckBox chkNingunaLesion;
         private Label lblLesionDescripcion;
         private TextBox txtLesionDescripcion;
         private Label lblMedicamentos;
@@ -1715,6 +1756,8 @@ namespace UI.DISEÑO
         private RadioButton rbExp1Ano;
         private RadioButton rbExp2Anos;
         private RadioButton rbExpMas5;
+        private RadioButton rbExpOtra;
+        private TextBox txtExpOtraDetalle;
         private Label lblHorarioPreferido;
         private Panel panelHorario;
         private RadioButton rbHorManana;

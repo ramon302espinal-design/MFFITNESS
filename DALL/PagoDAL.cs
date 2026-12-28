@@ -80,6 +80,30 @@ ORDER BY p.FechaPago DESC, p.Id DESC;";
             }
         }
 
+        /// <summary>Pago ya registrado, para emitir la factura sin volver a cobrar.</summary>
+        public DataRow? ObtenerPagoPorId(int pagoId)
+        {
+            if (pagoId <= 0)
+                return null;
+
+            string query = @"
+SELECT TOP 1
+    Id,
+    ClienteId,
+    FechaPago,
+    FechaVencimiento,
+    Monto,
+    MetodoPago,
+    Concepto,
+    Usuario
+FROM dbo.Pagos
+WHERE Id = @PagoId;";
+
+            SqlParameter[] parametros = { new SqlParameter("@PagoId", pagoId) };
+            DataTable dt = db.ExecuteQuery(query, parametros);
+            return dt.Rows.Count > 0 ? dt.Rows[0] : null;
+        }
+
         /// <summary>Último pago del miembro, por fecha e Id.</summary>
         public DataRow? ObtenerUltimoPagoPorCliente(int clienteId)
         {

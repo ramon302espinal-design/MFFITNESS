@@ -318,10 +318,37 @@ IF COL_LENGTH('dbo.Clientes', 'DireccionTrabajo') IS NULL
                     cmd.ExecuteNonQuery();
                 }
 
+                void ExecSiTabla(string tabla, string sql)
+                {
+                    using var existe = new SqlCommand(
+                        "SELECT CASE WHEN OBJECT_ID(@Tabla, N'U') IS NULL THEN 0 ELSE 1 END",
+                        conn, tx);
+                    existe.Parameters.AddWithValue("@Tabla", tabla);
+                    if (Convert.ToInt32(existe.ExecuteScalar()) == 1)
+                        Exec(sql);
+                }
+
+                // Carritos pausados y saldo a favor (antes de Ventas: SaldoClientes apunta a Ventas).
+                ExecSiTabla("dbo.VentasPausadasDetalle", @"
+DELETE FROM dbo.VentasPausadasDetalle
+WHERE VentaPausadaId IN (SELECT Id FROM dbo.VentasPausadas WHERE ClienteId = @Id)");
+                ExecSiTabla("dbo.VentasPausadas", "DELETE FROM dbo.VentasPausadas WHERE ClienteId = @Id");
+
+                ExecSiTabla("dbo.SaldoClientesDetalle", @"
+DELETE FROM dbo.SaldoClientesDetalle
+WHERE SaldoClienteId IN (SELECT Id FROM dbo.SaldoClientes WHERE ClienteId = @Id)");
+                ExecSiTabla("dbo.SaldoClientes", "DELETE FROM dbo.SaldoClientes WHERE ClienteId = @Id");
+
                 // Ventas / detalle
                 Exec(@"DELETE FROM dbo.DetalleVentas
                        WHERE VentaId IN (SELECT Id FROM dbo.Ventas WHERE ClienteId = @Id)");
                 Exec("DELETE FROM dbo.Ventas WHERE ClienteId = @Id");
+
+                // Préstamos antes de Deudas (FK a Clientes y a Deudas).
+                ExecSiTabla("dbo.PrestamoDetalleCuotas", @"
+DELETE FROM dbo.PrestamoDetalleCuotas
+WHERE PrestamoId IN (SELECT Id FROM dbo.PrestamosCuotas WHERE ClienteId = @Id)");
+                ExecSiTabla("dbo.PrestamosCuotas", "DELETE FROM dbo.PrestamosCuotas WHERE ClienteId = @Id");
 
                 // Deudas y satélites
                 Exec(@"DELETE FROM dbo.PagosDeuda
@@ -334,6 +361,8 @@ IF COL_LENGTH('dbo.Clientes', 'DireccionTrabajo') IS NULL
                 // Caja: conservar movimiento, desvincular miembro
                 Exec("UPDATE dbo.DetalleCaja SET ClienteId = NULL WHERE ClienteId = @Id");
 
+                ExecSiTabla("dbo.ChatMensajes", "DELETE FROM dbo.ChatMensajes WHERE ClienteId = @Id");
+                ExecSiTabla("dbo.MembresiasProgramadas", "DELETE FROM dbo.MembresiasProgramadas WHERE ClienteId = @Id");
                 Exec("DELETE FROM dbo.RegistroMensajes WHERE ClienteId = @Id");
                 Exec("DELETE FROM dbo.ClienteFichaSalud WHERE ClienteId = @Id");
                 Exec("DELETE FROM dbo.CongelacionesMembresia WHERE ClienteId = @Id");

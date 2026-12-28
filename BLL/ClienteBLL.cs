@@ -135,36 +135,51 @@ namespace BLL
         }
 
         /// <summary>
-        /// Elimina el cliente de la app. Solo si está DESACTIVADO o VENCIDO
-        /// y no tiene deudas activas con saldo. No borra miembros ACTIVO/CONGELADO.
+        /// Elimina el cliente de la base de datos. Permitido si está DESACTIVADO o VENCIDO,
+        /// o si es SOLO CLIENTE (SIN MEMBRESIA), y no tiene deudas activas con saldo.
+        /// No borra miembros ACTIVO, ACTIVO Y PROGRAMADO ni CONGELADO.
         /// </summary>
         public void Eliminar(int id)
         {
             if (id <= 0)
                 throw new Exception("Cliente inválido.");
 
-            if (clienteDAL.ObtenerClientePorId(id) == null)
+            DataRow? cliente = clienteDAL.ObtenerClientePorId(id);
+            if (cliente == null)
                 throw new Exception("Cliente no encontrado.");
 
+            string nombre = Convert.ToString(cliente["Nombre"])?.Trim() ?? string.Empty;
+            if (string.Equals(nombre, PlanNombres.ClienteVisitanteSistema, StringComparison.OrdinalIgnoreCase))
+                throw new Exception("No se puede eliminar el visitante del sistema.");
+
             string estado = clienteDAL.ObtenerEstadoMembresia(id);
-            if (string.Equals(estado, "ACTIVO", StringComparison.OrdinalIgnoreCase))
-                throw new Exception("No se puede eliminar un cliente ACTIVO. Desactívelo o espere a que esté vencido.");
+            if (string.Equals(estado, "ACTIVO", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(estado, "ACTIVO Y PROGRAMADO", StringComparison.OrdinalIgnoreCase))
+                throw new Exception("No se puede eliminar un cliente ACTIVO. Desactívelo primero.");
 
             if (string.Equals(estado, "CONGELADO", StringComparison.OrdinalIgnoreCase))
                 throw new Exception("No se puede eliminar un cliente CONGELADO. Reactívelo o desactívelo primero.");
 
+            bool soloCliente =
+                string.IsNullOrWhiteSpace(estado)
+                || string.Equals(estado, "SIN MEMBRESIA", StringComparison.OrdinalIgnoreCase);
+
             bool elegible =
-                string.Equals(estado, "DESACTIVADO", StringComparison.OrdinalIgnoreCase)
+                soloCliente
+                || string.Equals(estado, "DESACTIVADO", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(estado, "VENCIDO", StringComparison.OrdinalIgnoreCase);
 
             if (!elegible)
                 throw new Exception(
-                    "Solo se puede eliminar un cliente DESACTIVADO o VENCIDO. Estado actual: " + estado + ".");
+                    "Solo se puede eliminar un cliente DESACTIVADO, VENCIDO o SOLO CLIENTE. Estado actual: " + estado + ".");
 
             if (new DeudaDAL().TieneDeudasActivas(id))
                 throw new Exception("No se puede eliminar: el cliente tiene deudas pendientes. Liquide o cierre la deuda primero.");
 
             clienteDAL.EliminarCliente(id);
+
+            if (clienteDAL.ObtenerClientePorId(id) != null)
+                throw new Exception("El cliente no se eliminó de la base de datos.");
         }
 
         public DataRow? ObtenerPorId(int id)

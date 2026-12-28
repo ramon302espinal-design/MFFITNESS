@@ -7,6 +7,7 @@ namespace UI.DISEÑO.Controles
     {
         private bool _eventosWiriados;
         private bool _syncEnfermedades;
+        private bool _syncLesiones;
         private int _clienteId;
         private bool _soloLectura;
 
@@ -51,7 +52,7 @@ namespace UI.DISEÑO.Controles
                     txtObjOtroDescripcion.Clear();
             };
 
-            void OnLesionChanged(object? s, EventArgs e) => ActualizarUiLesion();
+            void OnLesionChanged(object? s, EventArgs e) => SincronizarNingunaLesion(s as CheckBox);
             chkLesionHombro.CheckedChanged += OnLesionChanged;
             chkLesionRodilla.CheckedChanged += OnLesionChanged;
             chkLesionEspalda.CheckedChanged += OnLesionChanged;
@@ -59,11 +60,19 @@ namespace UI.DISEÑO.Controles
             chkLesionTobillo.CheckedChanged += OnLesionChanged;
             chkLesionCadera.CheckedChanged += OnLesionChanged;
             chkLesionOtro.CheckedChanged += OnLesionChanged;
+            chkNingunaLesion.CheckedChanged += OnLesionChanged;
 
             rbHorVariado.CheckedChanged += (_, _) => ActualizarUiHorario();
             rbHorManana.CheckedChanged += (_, _) => ActualizarUiHorario();
             rbHorTarde.CheckedChanged += (_, _) => ActualizarUiHorario();
             rbHorNoche.CheckedChanged += (_, _) => ActualizarUiHorario();
+
+            rbExpNunca.CheckedChanged += (_, _) => ActualizarUiExperiencia();
+            rbExpMenos6.CheckedChanged += (_, _) => ActualizarUiExperiencia();
+            rbExp1Ano.CheckedChanged += (_, _) => ActualizarUiExperiencia();
+            rbExp2Anos.CheckedChanged += (_, _) => ActualizarUiExperiencia();
+            rbExpMas5.CheckedChanged += (_, _) => ActualizarUiExperiencia();
+            rbExpOtra.CheckedChanged += (_, _) => ActualizarUiExperiencia();
 
             dtpCirugiasFecha.MaxDate = DateTime.Today;
             if (dtpCirugiasFecha.Value.Date > DateTime.Today)
@@ -73,6 +82,7 @@ namespace UI.DISEÑO.Controles
             ActualizarUiAlergias();
             ActualizarUiCirugias();
             ActualizarUiHorario();
+            ActualizarUiExperiencia();
             ActualizarUiLesion();
 
             _eventosWiriados = true;
@@ -115,6 +125,7 @@ namespace UI.DISEÑO.Controles
             chkLesionTobillo.Checked = false;
             chkLesionCadera.Checked = false;
             chkLesionOtro.Checked = false;
+            chkNingunaLesion.Checked = false;
             txtLesionDescripcion.Clear();
             txtLesionDescripcion.Enabled = false;
 
@@ -145,6 +156,8 @@ namespace UI.DISEÑO.Controles
             rbExp1Ano.Checked = false;
             rbExp2Anos.Checked = false;
             rbExpMas5.Checked = false;
+            rbExpOtra.Checked = false;
+            ActualizarUiExperiencia();
 
             rbHorManana.Checked = false;
             rbHorTarde.Checked = false;
@@ -193,13 +206,22 @@ namespace UI.DISEÑO.Controles
 
             txtEnfermedadOtra.Text = ficha.EnfermedadOtra ?? "";
 
-            chkLesionHombro.Checked = ficha.LesionHombro;
-            chkLesionRodilla.Checked = ficha.LesionRodilla;
-            chkLesionEspalda.Checked = ficha.LesionEspalda;
-            chkLesionCuello.Checked = ficha.LesionCuello;
-            chkLesionTobillo.Checked = ficha.LesionTobillo;
-            chkLesionCadera.Checked = ficha.LesionCadera;
-            chkLesionOtro.Checked = ficha.LesionOtro;
+            _syncLesiones = true;
+            try
+            {
+                chkLesionHombro.Checked = ficha.LesionHombro;
+                chkLesionRodilla.Checked = ficha.LesionRodilla;
+                chkLesionEspalda.Checked = ficha.LesionEspalda;
+                chkLesionCuello.Checked = ficha.LesionCuello;
+                chkLesionTobillo.Checked = ficha.LesionTobillo;
+                chkLesionCadera.Checked = ficha.LesionCadera;
+                chkLesionOtro.Checked = ficha.LesionOtro;
+                chkNingunaLesion.Checked = ficha.NingunaLesion;
+            }
+            finally
+            {
+                _syncLesiones = false;
+            }
             txtLesionDescripcion.Text = ficha.LesionDescripcion ?? "";
             ActualizarUiLesion();
             if (AlgunaLesionMarcada())
@@ -257,6 +279,10 @@ namespace UI.DISEÑO.Controles
             txtObjOtroDescripcion.Enabled = ficha.ObjOtro;
 
             SeleccionarExperiencia(ficha.ExperienciaNivel);
+            txtExpOtraDetalle.Text = ficha.ExperienciaOtraDetalle ?? "";
+            ActualizarUiExperiencia();
+            if (rbExpOtra.Checked)
+                txtExpOtraDetalle.Text = ficha.ExperienciaOtraDetalle ?? "";
             SeleccionarHorario(ficha.HorarioPreferido);
             txtHorarioVariadoDetalle.Text = ficha.HorarioVariadoDetalle ?? "";
             ActualizarUiHorario();
@@ -345,6 +371,7 @@ namespace UI.DISEÑO.Controles
                 LesionTobillo = chkLesionTobillo.Checked,
                 LesionCadera = chkLesionCadera.Checked,
                 LesionOtro = chkLesionOtro.Checked,
+                NingunaLesion = chkNingunaLesion.Checked,
                 LesionDescripcion = txtLesionDescripcion.Text,
                 TomaMedicamentos = rbMedicamentosSi.Checked,
                 ListaMedicamentos = txtListaMedicamentos.Text,
@@ -363,6 +390,7 @@ namespace UI.DISEÑO.Controles
                 ObjOtro = chkObjOtro.Checked,
                 ObjOtroDescripcion = txtObjOtroDescripcion.Text,
                 ExperienciaNivel = ObtenerExperienciaSeleccionada(),
+                ExperienciaOtraDetalle = txtExpOtraDetalle.Text,
                 HorarioPreferido = ObtenerHorarioSeleccionado(),
                 HorarioVariadoDetalle = txtHorarioVariadoDetalle.Text,
                 FechaIngreso = dtpFechaIngresoFicha.Value.Date
@@ -488,10 +516,51 @@ namespace UI.DISEÑO.Controles
             AplicarSoloLecturaSiCorresponde();
         }
 
+        private void ActualizarUiExperiencia()
+        {
+            bool otra = rbExpOtra.Checked;
+            txtExpOtraDetalle.Enabled = otra || _soloLectura;
+            if (!otra && !_soloLectura)
+                txtExpOtraDetalle.Clear();
+            AplicarSoloLecturaSiCorresponde();
+        }
+
         private bool AlgunaLesionMarcada() =>
             chkLesionHombro.Checked || chkLesionRodilla.Checked || chkLesionEspalda.Checked
             || chkLesionCuello.Checked || chkLesionTobillo.Checked || chkLesionCadera.Checked
             || chkLesionOtro.Checked;
+
+        private void SincronizarNingunaLesion(CheckBox? origen)
+        {
+            if (_syncLesiones)
+                return;
+
+            try
+            {
+                _syncLesiones = true;
+                if (origen == chkNingunaLesion && chkNingunaLesion.Checked)
+                {
+                    chkLesionHombro.Checked = false;
+                    chkLesionRodilla.Checked = false;
+                    chkLesionEspalda.Checked = false;
+                    chkLesionCuello.Checked = false;
+                    chkLesionTobillo.Checked = false;
+                    chkLesionCadera.Checked = false;
+                    chkLesionOtro.Checked = false;
+                    txtLesionDescripcion.Clear();
+                }
+                else if (origen != chkNingunaLesion && origen != null && origen.Checked)
+                {
+                    chkNingunaLesion.Checked = false;
+                }
+            }
+            finally
+            {
+                _syncLesiones = false;
+            }
+
+            ActualizarUiLesion();
+        }
 
         private void ActualizarUiLesion()
         {
@@ -509,6 +578,7 @@ namespace UI.DISEÑO.Controles
             if (rbExp1Ano.Checked) return "1Ano";
             if (rbExp2Anos.Checked) return "2Anos";
             if (rbExpMas5.Checked) return "Mas5Anos";
+            if (rbExpOtra.Checked) return "Otra";
             return null;
         }
 
@@ -528,6 +598,7 @@ namespace UI.DISEÑO.Controles
             rbExp1Ano.Checked = false;
             rbExp2Anos.Checked = false;
             rbExpMas5.Checked = false;
+            rbExpOtra.Checked = false;
 
             switch (nivel)
             {
@@ -536,6 +607,7 @@ namespace UI.DISEÑO.Controles
                 case "1Ano": rbExp1Ano.Checked = true; break;
                 case "2Anos": rbExp2Anos.Checked = true; break;
                 case "Mas5Anos": rbExpMas5.Checked = true; break;
+                case "Otra": rbExpOtra.Checked = true; break;
             }
         }
 

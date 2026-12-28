@@ -28,6 +28,7 @@ BEGIN
         LesionTobillo BIT NOT NULL CONSTRAINT DF_CFS_Tobillo DEFAULT(0),
         LesionCadera BIT NOT NULL CONSTRAINT DF_CFS_Cadera DEFAULT(0),
         LesionOtro BIT NOT NULL CONSTRAINT DF_CFS_LesionOtro DEFAULT(0),
+        NingunaLesion BIT NOT NULL CONSTRAINT DF_CFS_NingunaLesion DEFAULT(0),
         LesionDescripcion NVARCHAR(500) NULL,
         TomaMedicamentos BIT NOT NULL CONSTRAINT DF_CFS_TomaMeds DEFAULT(0),
         ListaMedicamentos NVARCHAR(500) NULL,
@@ -44,6 +45,8 @@ GO
 
 IF COL_LENGTH('dbo.ClienteFichaSalud', 'LesionOtro') IS NULL
     ALTER TABLE dbo.ClienteFichaSalud ADD LesionOtro BIT NOT NULL CONSTRAINT DF_CFS_LesionOtro DEFAULT(0);
+IF COL_LENGTH('dbo.ClienteFichaSalud', 'NingunaLesion') IS NULL
+    ALTER TABLE dbo.ClienteFichaSalud ADD NingunaLesion BIT NOT NULL CONSTRAINT DF_CFS_NingunaLesion DEFAULT(0);
 IF COL_LENGTH('dbo.ClienteFichaSalud', 'TieneAlergias') IS NULL
     ALTER TABLE dbo.ClienteFichaSalud ADD TieneAlergias BIT NOT NULL CONSTRAINT DF_CFS_Alergias DEFAULT(0);
 IF COL_LENGTH('dbo.ClienteFichaSalud', 'AlergiasDescripcion') IS NULL
@@ -74,6 +77,8 @@ IF COL_LENGTH('dbo.ClienteFichaSalud', 'ObjOtroDescripcion') IS NULL
     ALTER TABLE dbo.ClienteFichaSalud ADD ObjOtroDescripcion NVARCHAR(200) NULL;
 IF COL_LENGTH('dbo.ClienteFichaSalud', 'ExperienciaNivel') IS NULL
     ALTER TABLE dbo.ClienteFichaSalud ADD ExperienciaNivel NVARCHAR(30) NULL;
+IF COL_LENGTH('dbo.ClienteFichaSalud', 'ExperienciaOtraDetalle') IS NULL
+    ALTER TABLE dbo.ClienteFichaSalud ADD ExperienciaOtraDetalle NVARCHAR(200) NULL;
 IF COL_LENGTH('dbo.ClienteFichaSalud', 'HorarioPreferido') IS NULL
     ALTER TABLE dbo.ClienteFichaSalud ADD HorarioPreferido NVARCHAR(20) NULL;
 IF COL_LENGTH('dbo.ClienteFichaSalud', 'HorarioVariadoDetalle') IS NULL
