@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
+using System.Threading;
 using BLL.Facturas;
 using CORE;
 using DL;
@@ -39,6 +41,8 @@ namespace BLL
         public string FacturaDetalle { get; set; } = "";
         public string Mensaje { get; set; } = "";
         public string Calificacion { get; set; } = "";
+        /// <summary>Catálogo donde quedó este cobro. Evita dar por aplicado un pago de otra base.</summary>
+        public string Base { get; set; } = "";
     }
 
     /// <summary>
@@ -72,13 +76,42 @@ namespace BLL
                 ?? throw new Exception($"El software no tiene el plan {planNombre}.");
             int planId = Convert.ToInt32(plan["Id"]);
 
+            using (var mutex = new Mutex(false, @"Local\MFFITNESS-PagoWeb"))
+            {
+                try
+                {
+                    mutex.WaitOne();
+                }
+                catch (AbandonedMutexException)
+                {
+                    /* El proceso anterior se cerró con el cobro a medias. Este turno sigue. */
+                }
+                try
+                {
+                    return AplicarBloqueado(solicitud, purchaseId, telefono, planId, planNombre);
+                }
+                finally
+                {
+                    mutex.ReleaseMutex();
+                }
+            }
+        }
+
+        private PagoWebResultado AplicarBloqueado(
+            PagoWebSolicitud solicitud,
+            string purchaseId,
+            string telefono,
+            int planId,
+            string planNombre)
+        {
             lock (Sync)
             {
                 PagoWebResultado? previo = LeerAplicado(purchaseId);
-                if (previo != null)
+                if (previo != null && QuedoEnEstaBase(previo, telefono))
                 {
                     previo.Ok = true;
                     previo.YaAplicado = true;
+                    previo.Base = AppConfig.DatabaseName;
                     if (string.IsNullOrWhiteSpace(previo.Calificacion))
                         previo.Calificacion = TextoCalificacion(solicitud.Calificacion);
                     CompletarFacturaDelPlan(previo);
@@ -87,6 +120,20 @@ namespace BLL
                         previo);
                     GuardarAplicado(purchaseId, previo);
                     return previo;
+                }
+
+                if (previo != null)
+                {
+                    PagoWebResultado? reenlazado = ReenlazarSiYaEstaEnEstaBase(solicitud, previo);
+                    if (reenlazado != null)
+                    {
+                        CompletarFacturaDelPlan(reenlazado);
+                        reenlazado.Mensaje = MensajeConFactura(
+                            "Este pago de la web ya estaba registrado en el software.",
+                            reenlazado);
+                        GuardarAplicado(purchaseId, reenlazado);
+                        return reenlazado;
+                    }
                 }
 
                 DataRow? cliente = clienteDal.ObtenerClientePorTelefono(telefono);
@@ -139,6 +186,7 @@ namespace BLL
                     PagoId = pagoId,
                     Calificacion = calificacion,
                     Mensaje = $"Pago registrado en el software como {planNombre}.",
+                    Base = AppConfig.DatabaseName,
                 };
                 GuardarAplicado(purchaseId, resultado);
                 CompletarFacturaDelPlan(resultado);
@@ -259,6 +307,13 @@ namespace BLL
             };
         }
 
+        /// <summary>El cobro de este pago está en la base que el programa tiene abierta.</summary>
+        public bool RegistradoEnEstaBase(string purchaseId, string telefono)
+        {
+            PagoWebResultado? previo = LeerAplicado(purchaseId);
+            return previo != null && QuedoEnEstaBase(previo, telefono);
+        }
+
         public static string NombrePlanSoftware(string planId, string concepto)
         {
             string id = (planId ?? "").Trim().ToLowerInvariant();
@@ -284,6 +339,72 @@ namespace BLL
                 "MFFITNESS");
             Directory.CreateDirectory(dir);
             return Path.Combine(dir, "web-pagos-aplicados.json");
+        }
+
+        private bool QuedoEnEstaBase(PagoWebResultado previo, string telefono)
+        {
+            if (previo.ClienteId <= 0) return false;
+            if (!string.IsNullOrWhiteSpace(previo.Base)
+                && !previo.Base.Equals(AppConfig.DatabaseName, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            DataRow? cliente = clienteDal.ObtenerClientePorId(previo.ClienteId);
+            if (cliente == null) return false;
+            if (!MismoTelefono(cliente["Telefono"]?.ToString(), telefono)) return false;
+
+            int pagoId = previo.PagoId ?? 0;
+            if (pagoId > 0)
+            {
+                DataRow? pago = pagoDal.ObtenerPagoPorId(pagoId);
+                return pago != null && Convert.ToInt32(pago["ClienteId"]) == previo.ClienteId;
+            }
+
+            int membresiaId = previo.MembresiaId ?? 0;
+            if (membresiaId <= 0) return false;
+            DataRow? activa = new MembresiaDAL().ObtenerMembresiaActiva(previo.ClienteId);
+            return activa != null && Convert.ToInt32(activa["Id"]) == membresiaId;
+        }
+
+        private PagoWebResultado? ReenlazarSiYaEstaEnEstaBase(PagoWebSolicitud solicitud, PagoWebResultado previo)
+        {
+            DataRow? cliente = clienteDal.ObtenerClientePorTelefono(solicitud.Telefono);
+            if (cliente == null) return null;
+            int clienteId = Convert.ToInt32(cliente["Id"]);
+            DataRow? pago = pagoDal.ObtenerPagoWebReciente(clienteId, solicitud.Monto);
+            if (pago == null) return null;
+
+            int pagoId = Convert.ToInt32(pago["Id"]);
+            DataRow? activa = new MembresiaDAL().ObtenerMembresiaActiva(clienteId);
+            return new PagoWebResultado
+            {
+                Ok = true,
+                YaAplicado = true,
+                ClienteId = clienteId,
+                Cliente = cliente["Nombre"]?.ToString() ?? solicitud.Nombre,
+                Plan = string.IsNullOrWhiteSpace(previo.Plan) ? NombrePlanSoftware(solicitud.PlanId, solicitud.Concepto) : previo.Plan,
+                Accion = string.IsNullOrWhiteSpace(previo.Accion) ? "membresia" : previo.Accion,
+                MembresiaId = activa == null ? previo.MembresiaId : Convert.ToInt32(activa["Id"]),
+                PagoId = pagoId,
+                Calificacion = string.IsNullOrWhiteSpace(previo.Calificacion)
+                    ? TextoCalificacion(solicitud.Calificacion)
+                    : previo.Calificacion,
+                Base = AppConfig.DatabaseName,
+            };
+        }
+
+        private static bool MismoTelefono(string? guardado, string? recibido)
+        {
+            string a = SoloDigitos(guardado);
+            string b = SoloDigitos(recibido);
+            if (a.Length < 10 || b.Length < 10) return false;
+            return a[^10..] == b[^10..];
+        }
+
+        private static string SoloDigitos(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return "";
+            var chars = value.Where(char.IsDigit).ToArray();
+            return new string(chars);
         }
 
         private static PagoWebResultado? LeerAplicado(string purchaseId)

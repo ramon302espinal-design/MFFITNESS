@@ -104,6 +104,35 @@ WHERE Id = @PagoId;";
             return dt.Rows.Count > 0 ? dt.Rows[0] : null;
         }
 
+        /// <summary>Cobro web reciente de este miembro, para no volver a cobrar si el registro quedó en otra base.</summary>
+        public DataRow? ObtenerPagoWebReciente(int clienteId, decimal monto)
+        {
+            if (clienteId <= 0 || monto <= 0)
+                return null;
+
+            string query = @"
+SELECT TOP 1
+    Id,
+    ClienteId,
+    FechaPago,
+    Monto,
+    Concepto
+FROM dbo.Pagos
+WHERE ClienteId = @ClienteId
+  AND Monto = @Monto
+  AND Concepto LIKE N'Pago web%'
+  AND CAST(FechaPago AS date) >= CAST(DATEADD(day, -2, GETDATE()) AS date)
+ORDER BY Id DESC;";
+
+            SqlParameter[] parametros =
+            {
+                new SqlParameter("@ClienteId", clienteId),
+                new SqlParameter("@Monto", monto),
+            };
+            DataTable dt = db.ExecuteQuery(query, parametros);
+            return dt.Rows.Count > 0 ? dt.Rows[0] : null;
+        }
+
         /// <summary>Último pago del miembro, por fecha e Id.</summary>
         public DataRow? ObtenerUltimoPagoPorCliente(int clienteId)
         {

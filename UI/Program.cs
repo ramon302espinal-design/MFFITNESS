@@ -77,6 +77,8 @@ namespace UI
                 {
                     try { WebBridgeHost.Start(); }
                     catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"WebBridge: {ex.Message}"); }
+                    try { WebBridgeSync.Start(); }
+                    catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"WebBridge: {ex.Message}"); }
                 });
             }
             catch (Exception ex)
